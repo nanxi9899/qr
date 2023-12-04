@@ -1,0 +1,37 @@
+#!/bin/sh
+
+extract_rootfs2() {
+  _flash_tmp="/flashfs_tmp"
+  [ -d "$_flash_tmp" ] || /bin/mkdir $_flash_tmp
+  /bin/mount $1 $_flash_tmp -o ro
+  if [ $? != 0 ]; then
+    /bin/echo "hal_app: mount $1 failed."
+    /bin/umount $1 1>/dev/null 2>&1
+    return 1
+  else
+    /bin/cat ${_flash_tmp}/boot/rootfs2.bz | unlzma -c | tar -xf - -C / 1>/dev/null 2>&1
+    #/bin/tar -xjf ${_flash_tmp}/boot/rootfs2.bz -C / 1>/dev/null 2>&1
+    /bin/echo "hal_app: extract_rootfs2 successful."
+  fi
+  /bin/umount $1 1>/dev/null 2>&1
+  /bin/sync
+  return 0
+}
+
+if [ $# -gt 0 ]; then
+  case $1 in
+  --get_boot_pd)
+    echo "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)"
+    ;;
+  --get_boot_pd_part)
+    _index=$(($(echo $1 | sed 's/.*,obj_index=//g') + 2))
+    echo "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)${_index}"
+    ;;
+  --boot)
+    extract_rootfs2 "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)2"
+    ;;
+  *)
+    /sbin/hal_app_bak "$@"
+    ;;
+  esac
+fi

@@ -23,11 +23,6 @@ function convertpo2mo() {
   echo "Convert po2mo end"
 }
 
-
-
-
-
-
 # Get latest Buildroot
 # $1 TAG
 # $2 path
@@ -55,9 +50,6 @@ function getBuildroot() {
 
   echo "Getting Buildroot end"
 }
-
-
-
 
 # repack initrd
 # $1 initrd file

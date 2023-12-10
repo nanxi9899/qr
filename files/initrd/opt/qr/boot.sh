@@ -78,7 +78,7 @@ else
 fi
 CMDLINE['panic']="${KERNELPANIC:-0}"
 CMDLINE['console']="tty0"
-CMDLINE['root']="root=/dev/ram0 rw"
+CMDLINE['root']="/dev/ram0 rw"
 CMDLINE['loglevel']="15"
 CMDLINE['log_buf_len']="32M"
 
@@ -149,7 +149,7 @@ else
       COUNT=$((${COUNT} + 1))
       IP="$(getIP ${N})"
       if [ -n "${IP}" ]; then
-        echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s:5000\033[0m to connect the QNAP via web.")" "${IP}")\n"
+        echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s/\033[0m to connect the QNAP via web.")" "${IP}")\n"
         break
       fi
       echo -n "."
@@ -180,7 +180,7 @@ else
   QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
   if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
     IP="$(getIP)"
-    [ -n "${IP}" ] && URL="http://${IP}:5000" || URL="https://www.qnap.com/zh-hk/software/qfinder-pro"
+    [ -n "${IP}" ] && URL="http://${IP}/" || URL="https://www.qnap.com/zh-hk/software/qfinder-pro"
     python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "br" -o "${TMP_PATH}/qrcode.png"
     [ -f "${TMP_PATH}/qrcode.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode.png" >/dev/null 2>/dev/null || true
   fi

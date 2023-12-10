@@ -156,13 +156,13 @@ echo
 echo -e "$(TEXT "Call \033[1;32mmenu.sh\033[0m to configure loader")"
 echo
 echo -e "$(TEXT "User config is on") \033[1;32m${USER_CONFIG_FILE}\033[0m"
-echo -e "$(TEXT "Default SSH Root password is") \033[1;31mrr\033[0m"
+echo -e "$(TEXT "Default SSH Root password is") \033[1;31mqr\033[0m"
 echo
 
 QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
 if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
   IP="$(getIP)"
-  [ -n "${IP}" ] && URL="http://${IP}:7681" || URL="http://arpl:7681/"
+  [ -n "${IP}" ] && URL="http://${IP}:7681" || URL="http://qr:7681/"
   python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "bl" -o "${TMP_PATH}/qrcode.png"
   [ -f "${TMP_PATH}/qrcode.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode.png" >/dev/null 2>/dev/null || true
 fi

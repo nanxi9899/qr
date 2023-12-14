@@ -78,6 +78,8 @@ else
 fi
 CMDLINE['panic']="${KERNELPANIC:-0}"
 CMDLINE['console']="tty0"
+CMDLINE['no_console_suspend']="1"
+CMDLINE['consoleblank']="0"
 CMDLINE['root']="/dev/ram0 rw"
 CMDLINE['loglevel']="15"
 CMDLINE['log_buf_len']="32M"

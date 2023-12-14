@@ -122,7 +122,8 @@ function modelMenu() {
     writeConfigKey "imgsum" "" "${USER_CONFIG_FILE}"
     writeConfigKey "zimage-hash" "" "${USER_CONFIG_FILE}"
     writeConfigKey "initrd-hash" "" "${USER_CONFIG_FILE}"
-
+    SN=$(generateSerial)
+    writeConfigKey "sn" "${SN}" "${USER_CONFIG_FILE}"
     rm -rf "${PART2_PATH}/boot/"* "${PART3_PATH}/boot/"*
     rm -f "${MOD_ZIMAGE_FILE}" "${MOD_INITRD_FILE}"
     touch ${PART1_PATH}/.build
@@ -185,7 +186,118 @@ function moduleMenu() {
 
 ###############################################################################
 function cmdlineMenu() {
-  echo "error"
+  # Loop menu
+  while true; do
+    echo "a \"$(TEXT "Add/Edit a cmdline item")\"" >"${TMP_PATH}/menu"
+    echo "d \"$(TEXT "Show/Delete cmdline items")\"" >>"${TMP_PATH}/menu"
+    if [ -n "${MODEL}" ]; then
+      echo "s \"$(TEXT "Define SN")\"" >>"${TMP_PATH}/menu"
+    fi
+    echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
+    DIALOG --title "$(TEXT "Cmdline")" \
+      --menu "$(TEXT "Choose a option")" 0 0 0 --file "${TMP_PATH}/menu" \
+      2>${TMP_PATH}/resp
+    [ $? -ne 0 ] && return
+    case "$(<${TMP_PATH}/resp)" in
+    a)
+      MSG=""
+      MSG+="$(TEXT "Commonly used cmdlines:\n")"
+      MSG+="$(TEXT " * \Z4disable_mtrr_trim=\Zn\n    disables kernel trim any uncacheable memory out.\n")"
+      MSG+="$(TEXT " * \Z4intel_idle.max_cstate=1\Zn\n    Set the maximum C-state depth allowed by the intel_idle driver.\n")"
+      MSG+="$(TEXT " * \Z4pcie_port_pm=off\Zn\n    Turn off the power management of the PCIe port.\n")"
+      MSG+="$(TEXT " * \Z4i915.enable_guc=2\Zn\n    Enable the GuC firmware on Intel graphics hardware.(value: 1,2 or 3)\n")"
+      MSG+="$(TEXT " * \Z4i915.max_vfs=7\Zn\n     Set the maximum number of virtual functions (VFs) that can be created for Intel graphics hardware.\n")"
+      MSG+="$(TEXT "\nEnter the parameter name and value you need to add.\n")"
+      LINENUM=$(($(echo -e "${MSG}" | wc -l) + 8))
+      while true; do
+        DIALOG --title "$(TEXT "Cmdline")" \
+          --form "${MSG}" ${LINENUM:-16} 70 2 "Name:" 1 1 "" 1 10 55 0 "Value:" 2 1 "" 2 10 55 0 \
+          2>"${TMP_PATH}/resp"
+        RET=$?
+        case ${RET} in
+        0) # ok-button
+          NAME="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
+          VALUE="$(cat "${TMP_PATH}/resp" | sed -n '2p')"
+          if [ -z "${NAME//\"/}" ]; then
+            DIALOG --title "$(TEXT "Cmdline")" \
+              --yesno "$(TEXT "Invalid parameter name, retry?")" 0 0
+            [ $? -eq 0 ] && break
+          fi
+          writeConfigKey "cmdline.\"${NAME//\"/}\"" "${VALUE}" "${USER_CONFIG_FILE}"
+          break
+          ;;
+        1) # cancel-button
+          break
+          ;;
+        255) # ESC
+          break
+          ;;
+        esac
+      done
+      ;;
+    d)
+      # Read cmdline from user config
+      unset CMDLINE
+      declare -A CMDLINE
+      while IFS=': ' read KEY VALUE; do
+        [ -n "${KEY}" ] && CMDLINE["${KEY}"]="${VALUE}"
+      done < <(readConfigMap "cmdline" "${USER_CONFIG_FILE}")
+      if [ ${#CMDLINE[@]} -eq 0 ]; then
+        DIALOG --title "$(TEXT "Cmdline")" \
+          --msgbox "$(TEXT "No user cmdline to remove")" 0 0
+        continue
+      fi
+      rm -f "${TMP_PATH}/opts"
+      for I in "${!CMDLINE[@]}"; do
+        echo "\"${I}\" \"${CMDLINE[${I}]}\" \"off\"" >>"${TMP_PATH}/opts"
+      done
+      DIALOG --title "$(TEXT "Cmdline")" \
+        --checklist "$(TEXT "Select cmdline to remove")" 0 0 0 --file "${TMP_PATH}/opts" \
+        2>"${TMP_PATH}/resp"
+      [ $? -ne 0 ] && continue
+      RESP=$(<"${TMP_PATH}/resp")
+      [ -z "${RESP}" ] && continue
+      for I in ${RESP}; do
+        unset CMDLINE[${I}]
+        deleteConfigKey "cmdline.\"${I}\"" "${USER_CONFIG_FILE}"
+      done
+      ;;
+    s)
+      MSG="$(TEXT "Note: The SN must be 10 characters long.\n")"
+      sn="${SN}"
+      while true; do
+        DIALOG --title "$(TEXT "Cmdline")" \
+          --extra-button --extra-label "$(TEXT "Random")" \
+          --form "${MSG}" 11 60 3 "sn" 1 1 "${sn}" 1 5 50 0 \
+          2>"${TMP_PATH}/resp"
+        RET=$?
+        case ${RET} in
+        0) # ok-button
+          sn="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
+          if [ -z "${sn}" ]; then
+            DIALOG --title "$(TEXT "Cmdline")" \
+              --yesno "$(TEXT "Invalid SN, retry?")" 0 0
+            [ $? -eq 0 ] && break
+          fi
+          SN="${sn}"
+          writeConfigKey "sn" "${SN}" "${USER_CONFIG_FILE}"
+          break
+          ;;
+        3) # extra-button
+          sn=$(generateSerial)
+          ;;
+        1) # cancel-button
+          break
+          ;;
+        255) # ESC
+          break
+          ;;
+        esac
+      done
+      ;;
+    e) return ;;
+    esac
+  done
 }
 
 ###############################################################################
@@ -207,7 +319,7 @@ function extractQnapFiles() {
   else
     # If we have little disk space, clean cache folder
     if [ ${CLEARCACHE} -eq 1 ]; then
-      echo "$(TEXT "Cleaning cache")"
+      echo "$(TEXT "Cleaning cache ...")"
       rm -rf "${PART8_PATH}/dl"
       CLEARCACHE=0
     fi
@@ -233,7 +345,7 @@ function extractQnapFiles() {
   echo -n "$(printf "$(TEXT "Checking hash of %s: ")" "${ZIPFILE}")"
   if [ "$(md5sum ${ZIPPATH} | awk '{print $1}')" != "${IMGSUM}" ]; then
     rm -f ${ZIPPATH}
-    echo -e "$(TEXT "md5 hash of pat not match, Please reget pat data from the version menu and try again!")" >"${MKERR_FILE}"
+    echo -e "$(TEXT "md5 hash of zip not match, Please reget zip data from the version menu and try again!")" >"${MKERR_FILE}"
     return 1
   fi
   echo "$(TEXT "OK")"
@@ -319,8 +431,7 @@ function make() {
       echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")" >"${MKERR_FILE}"
       break
     fi
-    # test
-    writeConfigKey "sn" "QNAPING304" "${USER_CONFIG_FILE}"
+
     rm -f ${PART1_PATH}/.build
     echo "$(TEXT "Ready!")"
     sleep 3
@@ -334,6 +445,34 @@ function make() {
   else
     return 0
   fi
+}
+
+###############################################################################
+# Permits user edit the grub.cfg
+function editModelConf() {
+  mkdir -p "${UNTAR_INITRD_PATH}"
+  (
+    cd "${UNTAR_INITRD_PATH}"
+    cat "${MOD_INITRD_FILE}" | cpio -idm >/dev/null
+  )
+  MODEL_CONF="${UNTAR_INITRD_PATH}/etc/model.conf"
+  if [ ! -f "${MODEL_CONF}" ]; then
+    DIALOG --title "$(TEXT "Error")" \
+      --msgbox "$(TEXT "model.conf not found!")" 0 0
+    return 1
+  fi
+  while true; do
+    DIALOG --title "$(TEXT "Edit with caution")" \
+      --editbox "${MODEL_CONF}" 0 0 2>"${TMP_PATH}/model.conf"
+    [ $? -ne 0 ] && return
+    cp -f "${TMP_PATH}/model.conf" "${MODEL_CONF}"
+    (
+      cd "${UNTAR_INITRD_PATH}"
+      find . | cpio -o -H newc >"${MOD_INITRD_FILE}"
+    ) >"${LOG_FILE}" 2>&1 || dieLog
+    break
+  done
+  rm -rf "${UNTAR_INITRD_PATH}"
 }
 
 ###############################################################################
@@ -357,10 +496,6 @@ function advancedMenu() {
     echo "h \"$(TEXT "Edit grub.cfg file manually")\"" >>"${TMP_PATH}/menu"
     echo "t \"$(TEXT "Try to recovery a QNAP installed system")\"" >>"${TMP_PATH}/menu"
     echo "s \"$(TEXT "Show SATA(s) # ports and drives")\"" >>"${TMP_PATH}/menu"
-    if [ -n "${MODEL}" -a -n "${PRODUCTVER}" ]; then
-      echo "c \"$(TEXT "show/modify the current img data")\"" >>"${TMP_PATH}/menu"
-    fi
-    echo "a \"$(TEXT "Allow downgrade installation")\"" >>"${TMP_PATH}/menu"
     echo "f \"$(TEXT "Format disk(s) # Without loader disk")\"" >>"${TMP_PATH}/menu"
     echo "p \"$(TEXT "Save modifications of '/opt/qr'")\"" >>"${TMP_PATH}/menu"
     # echo "b \"$(TEXT "Backup bootloader disk # test")\"" >>"${TMP_PATH}/menu"
@@ -598,30 +733,6 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --msgbox "${MSG}" 0 0
       ;;
-    a)
-      MSG=""
-      MSG+="$(TEXT "This feature will allow you to downgrade the installation by removing the VERSION file from the first partition of all disks.\n")"
-      MSG+="$(TEXT "Therefore, please insert all disks before continuing.\n")"
-      MSG+="$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")"
-      DIALOG --title "$(TEXT "Advanced")" \
-        --yesno "${MSG}" 0 0
-      [ $? -ne 0 ] && return
-      (
-        mkdir -p "${TMP_PATH}/sdX1"
-        for I in $(ls /dev/sd*1 2>/dev/null | grep -v "${LOADER_DISK_PART1}"); do
-          mount "${I}" "${TMP_PATH}/sdX1"
-          [ -f "${TMP_PATH}/sdX1/etc/VERSION" ] && rm -f "${TMP_PATH}/sdX1/etc/VERSION"
-          [ -f "${TMP_PATH}/sdX1/etc.defaults/VERSION" ] && rm -f "${TMP_PATH}/sdX1/etc.defaults/VERSION"
-          sync
-          umount "${I}"
-        done
-        rm -rf "${TMP_PATH}/sdX1"
-      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-        --progressbox "$(TEXT "Removing ...")" 20 100
-      MSG="$(TEXT "Remove VERSION file for all disks completed.")"
-      DIALOG --title "$(TEXT "Advanced")" \
-        --msgbox "${MSG}" 0 0
-      ;;
     f)
       rm -f "${TMP_PATH}/opts"
       while read POSITION NAME; do
@@ -713,7 +824,7 @@ function advancedMenu() {
           return
         fi
         MSG=""
-        MSG+="$(printf "$(TEXT "Warning:\nDisk %s will be formatted and written to the bootloader. Please confirm that important data has been backed up. \nDo you want to continue?")" "${RESP}")" 
+        MSG+="$(printf "$(TEXT "Warning:\nDisk %s will be formatted and written to the bootloader. Please confirm that important data has been backed up. \nDo you want to continue?")" "${RESP}")"
         DIALOG --title "$(TEXT "Advanced")" \
           --yesno "${MSG}" 0 0
         [ $? -ne 0 ] && return
@@ -723,7 +834,7 @@ function advancedMenu() {
         CLEARCACHE=0
 
         gzip -dc "${WORK_PATH}/grub.img.gz" | dd of="${RESP}" bs=1M conv=fsync status=progress
-        hdparm -z "${RESP}"  # reset disk cache
+        hdparm -z "${RESP}" # reset disk cache
         fdisk -l "${RESP}"
         sleep 3
 
@@ -1265,6 +1376,7 @@ while true; do
     fi
   fi
   if loaderIsConfigured; then
+    echo "h \"$(TEXT "Manually edit model.conf")\"" >>"${TMP_PATH}/menu"
     echo "b \"$(TEXT "Boot the loader")\"" >>"${TMP_PATH}/menu"
   fi
   echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"
@@ -1307,6 +1419,10 @@ while true; do
     ;;
   d)
     make
+    NEXT="b"
+    ;;
+  h)
+    editModelConf
     NEXT="b"
     ;;
   b)

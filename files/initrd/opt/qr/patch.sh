@@ -232,4 +232,4 @@ done
 cp -f ${ORI_ZIMAGE_FILE} ${MOD_ZIMAGE_FILE}
 
 # Clean
-# rm -rf "${UNTAR_INITRD_PATH}"
+rm -rf "${UNTAR_INITRD_PATH}"

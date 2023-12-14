@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-08-09 03:03+0800\n"
+"POT-Creation-Date: 2023-12-15 02:02+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,11 +17,842 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: boot.sh:8 init.sh:169
+#: boot.sh:8 init.sh:8 menu.sh:7
+msgid "Loader is not init!"
+msgstr ""
+
+#: boot.sh:10 init.sh:93
 msgid "Loader is not configured!"
 msgstr ""
 
-#: boot.sh:19 init.sh:41
+#: boot.sh:20 init.sh:13
 msgid "Welcome to %s"
 msgstr ""
 
+#: boot.sh:35
+msgid "QNAP initrd changed"
+msgstr ""
+
+#: boot.sh:38
+msgid ""
+"initrd not patched,\\nPlease upgrade the bootloader version and try again."
+"\\nPatch error:\\n"
+msgstr ""
+
+#: boot.sh:58
+msgid "Model:"
+msgstr ""
+
+#: boot.sh:59
+msgid "Build:"
+msgstr ""
+
+#: boot.sh:60
+msgid "DMI:  "
+msgstr ""
+
+#: boot.sh:61
+msgid "CPU:  "
+msgstr ""
+
+#: boot.sh:62
+msgid "MEM:  "
+msgstr ""
+
+#: boot.sh:72
+msgid ""
+"Please insert at least one sata/scsi disk for system installation, except "
+"for the bootloader disk."
+msgstr ""
+
+#: boot.sh:100
+msgid "Cmdline:\\n"
+msgstr ""
+
+#: boot.sh:106
+msgid "Reboot to boot directly in QNAP"
+msgstr ""
+
+#: boot.sh:112 init.sh:106
+msgid "Detected %s network cards."
+msgstr ""
+
+#: boot.sh:113 init.sh:107
+msgid "Checking Connect."
+msgstr ""
+
+#: boot.sh:133
+msgid "Waiting IP.(For reference only)"
+msgstr ""
+
+#: boot.sh:140 init.sh:132
+msgid "DOWN"
+msgstr ""
+
+#: boot.sh:144 init.sh:136
+msgid "NOT CONNECTED"
+msgstr ""
+
+#: boot.sh:148 init.sh:140
+msgid "TIMEOUT (Please check the IP on the router.)"
+msgstr ""
+
+#: boot.sh:154
+msgid "Access \\033[1;34mhttp://%s/\\033[0m to connect the QNAP via web."
+msgstr ""
+
+#: boot.sh:166
+msgid "%2ds (Changing access(ssh/web) status will interrupt boot)"
+msgstr ""
+
+#: boot.sh:170
+msgid "access(ssh/web) status has changed and booting is interrupted."
+msgstr ""
+
+#: boot.sh:180
+msgid "Loading QNAP kernel..."
+msgstr ""
+
+#: boot.sh:193
+msgid "Warning, running kexec with --noefi param, strange things will happen!!"
+msgstr ""
+
+#: boot.sh:198
+msgid "Booting..."
+msgstr ""
+
+#: boot.sh:200
+msgid ""
+"[This interface will not be operational. Please wait a few minutes.\\nFind "
+"QNAP via Qfinder Pro and connect.]"
+msgstr ""
+
+#: init.sh:22
+msgid "Network devices not found!"
+msgstr ""
+
+#: init.sh:70
+msgid "Loader disk neither USB or SATA/SCSI/NVME/MMC DoM"
+msgstr ""
+
+#: init.sh:78
+msgid "Loader disk:"
+msgstr ""
+
+#: init.sh:86
+msgid "Loading keymap"
+msgstr ""
+
+#: init.sh:96
+msgid "User requested edit settings."
+msgstr ""
+
+#: init.sh:125
+msgid "Waiting IP."
+msgstr ""
+
+#: init.sh:146
+msgid ""
+"Access \\033[1;34mhttp://%s:7681\\033[0m to configure the loader via web "
+"terminal."
+msgstr ""
+
+#: init.sh:156
+msgid "Call \\033[1;32mmenu.sh\\033[0m to configure loader"
+msgstr ""
+
+#: init.sh:158
+msgid "User config is on"
+msgstr ""
+
+#: init.sh:159
+msgid "Default SSH Root password is"
+msgstr ""
+
+#: init.sh:173
+msgid ""
+"You have less than 4GB of RAM, if errors occur in loader creation, please "
+"increase the amount of memory."
+msgstr ""
+
+#: menu.sh:89 menu.sh:141
+msgid "Model"
+msgstr ""
+
+#: menu.sh:90
+msgid "Getting models"
+msgstr ""
+
+#: menu.sh:98
+msgid "Choose the model"
+msgstr ""
+
+#: menu.sh:142
+msgid "Getting versions"
+msgstr ""
+
+#: menu.sh:145 menu.sh:1365
+msgid "Choose a version"
+msgstr ""
+
+#: menu.sh:155
+msgid "Product Version"
+msgstr ""
+
+#: menu.sh:156
+msgid ""
+"The current version has been set to %s. Do you want to reset the version?"
+msgstr ""
+
+#: menu.sh:191
+msgid "Add/Edit a cmdline item"
+msgstr ""
+
+#: menu.sh:192
+msgid "Show/Delete cmdline items"
+msgstr ""
+
+#: menu.sh:194
+msgid "Define SN"
+msgstr ""
+
+#: menu.sh:196 menu.sh:508 menu.sh:1248 menu.sh:1389 menu.sh:1461
+msgid "Exit"
+msgstr ""
+
+#: menu.sh:197 menu.sh:213 menu.sh:222 menu.sh:246 menu.sh:254 menu.sh:269
+#: menu.sh:278
+msgid "Cmdline"
+msgstr ""
+
+#: menu.sh:198 menu.sh:1251 menu.sh:1392
+msgid "Choose a option"
+msgstr ""
+
+#: menu.sh:204
+msgid "Commonly used cmdlines:\\n"
+msgstr ""
+
+#: menu.sh:205
+msgid ""
+" * \\Z4disable_mtrr_trim=\\Zn\\n    disables kernel trim any uncacheable "
+"memory out.\\n"
+msgstr ""
+
+#: menu.sh:206
+msgid ""
+" * \\Z4intel_idle.max_cstate=1\\Zn\\n    Set the maximum C-state depth "
+"allowed by the intel_idle driver.\\n"
+msgstr ""
+
+#: menu.sh:207
+msgid ""
+" * \\Z4pcie_port_pm=off\\Zn\\n    Turn off the power management of the PCIe "
+"port.\\n"
+msgstr ""
+
+#: menu.sh:208
+msgid ""
+" * \\Z4i915.enable_guc=2\\Zn\\n    Enable the GuC firmware on Intel graphics "
+"hardware.(value: 1,2 or 3)\\n"
+msgstr ""
+
+#: menu.sh:209
+msgid ""
+" * \\Z4i915.max_vfs=7\\Zn\\n     Set the maximum number of virtual functions "
+"(VFs) that can be created for Intel graphics hardware.\\n"
+msgstr ""
+
+#: menu.sh:210
+msgid "\\nEnter the parameter name and value you need to add.\\n"
+msgstr ""
+
+#: menu.sh:223
+msgid "Invalid parameter name, retry?"
+msgstr ""
+
+#: menu.sh:247
+msgid "No user cmdline to remove"
+msgstr ""
+
+#: menu.sh:255
+msgid "Select cmdline to remove"
+msgstr ""
+
+#: menu.sh:266
+msgid "Note: The SN must be 10 characters long.\\n"
+msgstr ""
+
+#: menu.sh:270
+msgid "Random"
+msgstr ""
+
+#: menu.sh:279
+msgid "Invalid SN, retry?"
+msgstr ""
+
+#: menu.sh:318
+msgid "%s cached."
+msgstr ""
+
+#: menu.sh:322
+msgid "Cleaning cache ..."
+msgstr ""
+
+#: menu.sh:328
+msgid "Downloading %s ..."
+msgstr ""
+
+#: menu.sh:339
+msgid "Check internet or cache disk space.\\nError: %d:%d"
+msgstr ""
+
+#: menu.sh:345
+msgid "Checking hash of %s: "
+msgstr ""
+
+#: menu.sh:348
+msgid ""
+"md5 hash of zip not match, Please reget zip data from the version menu and "
+"try again!"
+msgstr ""
+
+#: menu.sh:351 menu.sh:362 menu.sh:370 menu.sh:386 menu.sh:392 menu.sh:402
+msgid "OK"
+msgstr ""
+
+#: menu.sh:355
+msgid "Extracting zip ..."
+msgstr ""
+
+#: menu.sh:363
+msgid "Encrypting img ..."
+msgstr ""
+
+#: menu.sh:378
+msgid "Extracting tgz ..."
+msgstr ""
+
+#: menu.sh:387
+msgid "Setting hash: "
+msgstr ""
+
+#: menu.sh:394
+msgid "Copying files: "
+msgstr ""
+
+#: menu.sh:415
+msgid "Addon %s not found!"
+msgstr ""
+
+#: menu.sh:431
+msgid ""
+"Do not patched,\\nPlease upgrade the bootloader version and try again."
+"\\nPatch error:\\n"
+msgstr ""
+
+#: menu.sh:436
+msgid "Ready!"
+msgstr ""
+
+#: menu.sh:439 menu.sh:1391
+msgid "Main menu"
+msgstr ""
+
+#: menu.sh:440
+msgid "Making ..."
+msgstr ""
+
+#: menu.sh:442 menu.sh:460
+msgid "Error"
+msgstr ""
+
+#: menu.sh:461
+msgid "model.conf not found!"
+msgstr ""
+
+#: menu.sh:465 menu.sh:991 menu.sh:997 menu.sh:1020
+msgid "Edit with caution"
+msgstr ""
+
+#: menu.sh:485
+msgid "Switch direct boot:"
+msgstr ""
+
+#: menu.sh:487
+msgid "Timeout of get ip in boot:"
+msgstr ""
+
+#: menu.sh:488
+msgid "Timeout of boot wait:"
+msgstr ""
+
+#: menu.sh:489
+msgid "kernel switching method:"
+msgstr ""
+
+#: menu.sh:491
+msgid "Reboot on kernel panic:"
+msgstr ""
+
+#: menu.sh:493
+msgid "Set static IP"
+msgstr ""
+
+#: menu.sh:494
+msgid "Set wireless account"
+msgstr ""
+
+#: menu.sh:495
+msgid "Edit user config file manually"
+msgstr ""
+
+#: menu.sh:496
+msgid "Edit grub.cfg file manually"
+msgstr ""
+
+#: menu.sh:497
+msgid "Try to recovery a QNAP installed system"
+msgstr ""
+
+#: menu.sh:498
+msgid "Show SATA(s) # ports and drives"
+msgstr ""
+
+#: menu.sh:499
+msgid "Format disk(s) # Without loader disk"
+msgstr ""
+
+#: menu.sh:500
+msgid "Save modifications of '/opt/qr'"
+msgstr ""
+
+#: menu.sh:502
+msgid "Clone bootloader disk to another disk"
+msgstr ""
+
+#: menu.sh:503
+msgid "Report bugs to the author"
+msgstr ""
+
+#: menu.sh:504
+msgid "Install development tools"
+msgstr ""
+
+#: menu.sh:505
+msgid "Show QR logo:"
+msgstr ""
+
+#: menu.sh:506
+msgid "Set global proxy"
+msgstr ""
+
+#: menu.sh:507
+msgid "Set github proxy"
+msgstr ""
+
+#: menu.sh:510 menu.sh:522 menu.sh:534 menu.sh:554 menu.sh:577 menu.sh:601
+#: menu.sh:606 menu.sh:618 menu.sh:627 menu.sh:649 menu.sh:733 menu.sh:744
+#: menu.sh:748 menu.sh:749 menu.sh:754 menu.sh:758 menu.sh:769 menu.sh:771
+#: menu.sh:775 menu.sh:778 menu.sh:793 menu.sh:806 menu.sh:810 menu.sh:816
+#: menu.sh:822 menu.sh:828 menu.sh:866 menu.sh:879 menu.sh:883 menu.sh:893
+#: menu.sh:898 menu.sh:905 menu.sh:907 menu.sh:919 menu.sh:930 menu.sh:952
+#: menu.sh:963
+msgid "Advanced"
+msgstr ""
+
+#: menu.sh:511
+msgid "Advanced option"
+msgstr ""
+
+#: menu.sh:523 menu.sh:535 menu.sh:555
+msgid "Choose a time(seconds)"
+msgstr ""
+
+#: menu.sh:565
+msgid "Temporary IP: (UI will not refresh)"
+msgstr ""
+
+#: menu.sh:602
+msgid "Setting IP ..."
+msgstr ""
+
+#: menu.sh:607
+msgid "Scanning ..."
+msgstr ""
+
+#: menu.sh:610
+msgid "Scanned SSIDs:\\n"
+msgstr ""
+
+#: menu.sh:628
+msgid "Invalid SSID/PSK, retry?"
+msgstr ""
+
+#: menu.sh:650
+msgid "Setting ..."
+msgstr ""
+
+#: menu.sh:731
+msgid "\\nTotal of ports: %s\\n"
+msgstr ""
+
+#: menu.sh:732
+msgid ""
+"\\nPorts with color \\Z1red\\Zn as DUMMY, color \\Z2\\Zbgreen\\Zn has drive "
+"connected."
+msgstr ""
+
+#: menu.sh:745 menu.sh:807
+msgid "No disk found!"
+msgstr ""
+
+#: menu.sh:755
+msgid ""
+"Warning:\\nThis operation is irreversible. Please backup important data. Do "
+"you want to continue?"
+msgstr ""
+
+#: menu.sh:759
+msgid ""
+"Warning:\\nThe current hds is in raid, do you still want to format them?"
+msgstr ""
+
+#: menu.sh:770
+msgid "Formatting ..."
+msgstr ""
+
+#: menu.sh:772
+msgid "Formatting is complete."
+msgstr ""
+
+#: menu.sh:776
+msgid ""
+"Warning:\\nDo not terminate midway, otherwise it may cause damage to the QR. "
+"Do you want to continue?"
+msgstr ""
+
+#: menu.sh:779
+msgid "Saving ..."
+msgstr ""
+
+#: menu.sh:794
+msgid "Save is complete."
+msgstr ""
+
+#: menu.sh:811
+msgid "Choose a disk to clone to"
+msgstr ""
+
+#: menu.sh:817
+msgid "No disk selected!"
+msgstr ""
+
+#: menu.sh:823
+msgid "Disk %s size is less than 1GB and cannot be cloned!"
+msgstr ""
+
+#: menu.sh:827
+msgid ""
+"Warning:\\nDisk %s will be formatted and written to the bootloader. Please "
+"confirm that important data has been backed up. \\nDo you want to continue?"
+msgstr ""
+
+#: menu.sh:867
+msgid "Cloning ..."
+msgstr ""
+
+#: menu.sh:869
+msgid ""
+"Bootloader has been cloned to disk %s, please remove the current bootloader "
+"disk!\\nReboot?"
+msgstr ""
+
+#: menu.sh:880
+msgid ""
+"Please via %s to download the logs,\\nAnd go to github to create an issue "
+"and upload the logs."
+msgstr ""
+
+#: menu.sh:884
+msgid "Please go to github to create an issue and upload the logs."
+msgstr ""
+
+#: menu.sh:888
+msgid "\\Z1No logs found!\\Zn\\n\\n"
+msgstr ""
+
+#: menu.sh:889
+msgid "Please do as follows:\\n"
+msgstr ""
+
+#: menu.sh:890
+msgid " 1. Add dbgutils in addons and rebuild.\\n"
+msgstr ""
+
+#: menu.sh:891
+msgid " 2. Wait 10 minutes after booting.\\n"
+msgstr ""
+
+#: menu.sh:892
+msgid " 3. Reboot into QR and go to this option.\\n"
+msgstr ""
+
+#: menu.sh:899
+msgid ""
+"This option only installs opkg package management, allowing you to install "
+"more tools for use and debugging. Do you want to continue?"
+msgstr ""
+
+#: menu.sh:906
+msgid "opkg installing ..."
+msgstr ""
+
+#: menu.sh:908
+msgid ""
+"opkg install is complete. Please reconnect to ssh/web, or execute 'source ~/."
+"bashrc'"
+msgstr ""
+
+#: menu.sh:920
+msgid "Please enter a proxy server url.(e.g., http://192.168.1.1:7981/)"
+msgstr ""
+
+#: menu.sh:931 menu.sh:964
+msgid "Invalid proxy server url, continue?"
+msgstr ""
+
+#: menu.sh:953
+msgid "Please enter a proxy server url.(e.g., https://mirror.ghproxy.com/)"
+msgstr ""
+
+#: menu.sh:1031
+msgid "Alert"
+msgstr ""
+
+#: menu.sh:1032
+msgid "Config changed, would you like to rebuild the loader?"
+msgstr ""
+
+#: menu.sh:1044 menu.sh:1382
+msgid "Choose a language"
+msgstr ""
+
+#: menu.sh:1058
+msgid "Choose a layout"
+msgstr ""
+
+#: menu.sh:1070
+msgid "Choice a keymap"
+msgstr ""
+
+#: menu.sh:1089 menu.sh:1142 menu.sh:1193 menu.sh:1256 menu.sh:1259
+#: menu.sh:1262 menu.sh:1268 menu.sh:1274 menu.sh:1280
+msgid "Update %s"
+msgstr ""
+
+#: menu.sh:1092
+msgid "Checking last version ..."
+msgstr ""
+
+#: menu.sh:1103 menu.sh:1106
+msgid "Error checking new version.\\nError: TAG is %s"
+msgstr ""
+
+#: menu.sh:1113
+msgid "No new version."
+msgstr ""
+
+#: menu.sh:1117
+msgid "No new version. Actual version is %s\\nForce update?"
+msgstr ""
+
+#: menu.sh:1126
+msgid "Downloading ..."
+msgstr ""
+
+#: menu.sh:1130 menu.sh:1133
+msgid "Error downloading new version.\\nError: %d:%d"
+msgstr ""
+
+#: menu.sh:1144 menu.sh:1195
+msgid "Extracting last version"
+msgstr ""
+
+#: menu.sh:1148
+msgid "Error extracting update file"
+msgstr ""
+
+#: menu.sh:1155
+msgid "Checksum do not match!"
+msgstr ""
+
+#: menu.sh:1164
+msgid ""
+"The current version does not support upgrading to the latest update.zip. "
+"Please remake the bootloader disk!"
+msgstr ""
+
+#: menu.sh:1169
+msgid "Installing new files ..."
+msgstr ""
+
+#: menu.sh:1186
+msgid "QR updated with success to %s!\\nReboot?"
+msgstr ""
+
+#: menu.sh:1201
+msgid "Installing new %s ..."
+msgstr ""
+
+#: menu.sh:1227 menu.sh:1230
+msgid "%s updated with success!"
+msgstr ""
+
+#: menu.sh:1242
+msgid "Update all"
+msgstr ""
+
+#: menu.sh:1243
+msgid "Update QR"
+msgstr ""
+
+#: menu.sh:1244
+msgid "Update addons"
+msgstr ""
+
+#: menu.sh:1245
+msgid "Update modules"
+msgstr ""
+
+#: menu.sh:1246
+msgid "Local upload"
+msgstr ""
+
+#: menu.sh:1247
+msgid "Pre Release:"
+msgstr ""
+
+#: menu.sh:1250 menu.sh:1287 menu.sh:1296 menu.sh:1313 menu.sh:1329
+msgid "Update"
+msgstr ""
+
+#: menu.sh:1256 menu.sh:1274
+msgid "addons"
+msgstr ""
+
+#: menu.sh:1259 menu.sh:1280
+msgid "modules"
+msgstr ""
+
+#: menu.sh:1262 menu.sh:1268
+msgid "QR"
+msgstr ""
+
+#: menu.sh:1288
+msgid ""
+"This feature is only available when accessed via ssh (Requires a terminal "
+"that supports ZModem protocol)."
+msgstr ""
+
+#: menu.sh:1292
+msgid ""
+"Please keep the attachment name consistent with the attachment name on "
+"Github.\\n"
+msgstr ""
+
+#: menu.sh:1293
+msgid "Upload update*.zip will update QR.\\n"
+msgstr ""
+
+#: menu.sh:1294
+msgid "Upload addons*.zip will update Addons.\\n"
+msgstr ""
+
+#: menu.sh:1295
+msgid "Upload modules*.zip will update Modules.\\n"
+msgstr ""
+
+#: menu.sh:1314 menu.sh:1330
+msgid "Not a valid file, please try again!"
+msgstr ""
+
+#: menu.sh:1346
+msgid "This person is very lazy and hasn't written anything."
+msgstr ""
+
+#: menu.sh:1363
+msgid "Choose a model"
+msgstr ""
+
+#: menu.sh:1367
+msgid "Addons menu"
+msgstr ""
+
+#: menu.sh:1368
+msgid "Modules menu"
+msgstr ""
+
+#: menu.sh:1369
+msgid "Cmdline menu"
+msgstr ""
+
+#: menu.sh:1372
+msgid "Advanced menu"
+msgstr ""
+
+#: menu.sh:1375
+msgid "Build the loader"
+msgstr ""
+
+#: menu.sh:1379
+msgid "Manually edit model.conf"
+msgstr ""
+
+#: menu.sh:1380
+msgid "Boot the loader"
+msgstr ""
+
+#: menu.sh:1383
+msgid "Choose a keymap"
+msgstr ""
+
+#: menu.sh:1385
+msgid "Clean disk cache"
+msgstr ""
+
+#: menu.sh:1387
+msgid "Update menu"
+msgstr ""
+
+#: menu.sh:1388
+msgid "Notepad"
+msgstr ""
+
+#: menu.sh:1456
+msgid "Choose a action"
+msgstr ""
+
+#: menu.sh:1457
+msgid "Poweroff"
+msgstr ""
+
+#: menu.sh:1458
+msgid "Reboot"
+msgstr ""
+
+#: menu.sh:1459
+msgid "Reboot to QR"
+msgstr ""
+
+#: menu.sh:1460
+msgid "Back to shell"
+msgstr ""
+
+#: menu.sh:1486
+msgid "Call \\033[1;32mmenu.sh\\033[0m to return to menu"
+msgstr ""
+
+#: patch.sh:13
+msgid "Extracting rd ..."
+msgstr ""

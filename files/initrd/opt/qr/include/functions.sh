@@ -81,10 +81,37 @@ function generateRandomLetter() {
 
 ###############################################################################
 # Generate a random digit (0-9A-Z)
-function generateRandomValue() {
-  for i in 0 1 2 3 4 5 6 7 8 9 A B C D E F G H J K L M N P Q R S T V W X Y Z; do
+function generateRandomDigit() {
+  for i in 0 1 2 3 4 5 6 7 8 9; do
     echo ${i}
   done | sort -R | tail -1
+}
+
+###############################################################################
+# Generate a random serial number for a model
+# 1 - Model
+# Returns serial number
+function generateSerial() {
+  SERIAL+=Q$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
+  SERIAL+=$(generateRandomLetter)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
+  echo "${SERIAL}"
+}
+
+###############################################################################
+# Check if a item exists into array
+# 1 - Item
+# 2.. - Array
+# Return 0 if exists
+function arrayExistItem() {
+  EXISTS=1
+  ITEM="${1}"
+  shift
+  for i in "$@"; do
+    [ "${i}" = "${ITEM}" ] || continue
+    EXISTS=0
+    break
+  done
+  return ${EXISTS}
 }
 
 ###############################################################################

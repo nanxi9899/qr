@@ -93,7 +93,7 @@ function generateRandomDigit() {
 # Returns serial number
 function generateSerial() {
   SERIAL+=Q$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
-  SERIAL+=$(generateRandomLetter)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
+  SERIAL+=A$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
   echo "${SERIAL}"
 }
 

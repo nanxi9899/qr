@@ -99,7 +99,7 @@ msgstr "超时 (请检查路由器上的IP.)"
 
 #: boot.sh:154
 msgid "Access \\033[1;34mhttp://%s/\\033[0m to connect the QNAP via web."
-msgstr "在浏览器中访问 \\033[1;34mhttp://%s:5000\\033[0m 链接 QNAP."
+msgstr "在浏览器中访问 [1;34mhttp://%s/\\033[0m 链接 QNAP."
 
 #: boot.sh:166
 msgid "%2ds (Changing access(ssh/web) status will interrupt boot)"
@@ -407,7 +407,7 @@ msgstr "设置静态 IP"
 
 #: menu.sh:494
 msgid "Set wireless account"
-msgstr "设置无线帐号设置无线帐号"
+msgstr "设置无线帐号"
 
 #: menu.sh:495
 msgid "Edit user config file manually"

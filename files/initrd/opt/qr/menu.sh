@@ -3,6 +3,8 @@
 [ -z "${WORK_PATH}" -o ! -d "${WORK_PATH}/include" ] && WORK_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 . ${WORK_PATH}/include/functions.sh
+. ${WORK_PATH}/include/addons.sh
+. ${WORK_PATH}/include/modules.sh
 
 [ -z "${LOADER_DISK}" ] && die "$(TEXT "Loader is not init!")"
 
@@ -177,11 +179,307 @@ function versionMenu() {
 ###############################################################################
 # Manage addons
 function addonMenu() {
-  echo "error"
+  ARCH="x86_64"
+  VER=$(echo "${VERSION}" | sed 's/^h//')
+  if [ "${VER:0:3}" = "5.1" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "5.0" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "4.5" ]; then
+    KVER="4.14.24"
+  else
+    KVER=""
+  fi
+  NEXT="a"
+  # Loop menu
+  while true; do
+    # Read addons from user config
+    unset ADDONS
+    declare -A ADDONS
+    while IFS=': ' read KEY VALUE; do
+      [ -n "${KEY}" ] && ADDONS["${KEY}"]="${VALUE}"
+    done < <(readConfigMap "addons" "${USER_CONFIG_FILE}")
+
+    DIALOG --title "$(TEXT "Addons")" \
+      --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 \
+      a "$(TEXT "Add an addon")" \
+      d "$(TEXT "Delete addons")" \
+      s "$(TEXT "Show all addons")" \
+      u "$(TEXT "Upload a external addon")" \
+      e "$(TEXT "Exit")" \
+      2>${TMP_PATH}/resp
+    [ $? -ne 0 ] && return
+    case "$(<${TMP_PATH}/resp)" in
+    a)
+      rm -f "${TMP_PATH}/menu"
+      while read ADDON DESC; do
+        arrayExistItem "${ADDON}" "${!ADDONS[@]}" && continue # Check if addon has already been added
+        echo "${ADDON} \"${DESC}\"" >>"${TMP_PATH}/menu"
+      done < <(availableAddons "${ARCH}" "${KVER}")
+      if [ ! -f "${TMP_PATH}/menu" ]; then
+        DIALOG --title "$(TEXT "Addons")" \
+          --msgbox "$(TEXT "No available addons to add")" 0 0
+        NEXT="e"
+        continue
+      fi
+      DIALOG --title "$(TEXT "Addons")" \
+        --menu "$(TEXT "Select an addon")" 0 0 0 --file "${TMP_PATH}/menu" \
+        2>"${TMP_PATH}/resp"
+      [ $? -ne 0 ] && continue
+      ADDON="$(<"${TMP_PATH}/resp")"
+      [ -z "${ADDON}" ] && continue
+      DIALOG --title "$(TEXT "Addons")" \
+        --inputbox "$(TEXT "Type a optional params to addon")" 0 70 \
+        2>${TMP_PATH}/resp
+      [ $? -ne 0 ] && continue
+      VALUE="$(<"${TMP_PATH}/resp")"
+      ADDONS[${ADDON}]="${VALUE}"
+      writeConfigKey "addons.\"${ADDON}\"" "${VALUE}" "${USER_CONFIG_FILE}"
+      touch ${PART1_PATH}/.build
+      ;;
+    d)
+      if [ ${#ADDONS[@]} -eq 0 ]; then
+        DIALOG --title "$(TEXT "Addons")" \
+          --msgbox "$(TEXT "No user addons to remove")" 0 0
+        continue
+      fi
+      rm -f "${TMP_PATH}/opts"
+      for I in "${!ADDONS[@]}"; do
+        echo "\"${I}\" \"${I}\" \"off\"" >>"${TMP_PATH}/opts"
+      done
+      DIALOG --title "$(TEXT "Addons")" \
+        --no-tags --checklist "$(TEXT "Select addon to remove")" 0 0 0 --file "${TMP_PATH}/opts" \
+        2>"${TMP_PATH}/resp"
+      [ $? -ne 0 ] && continue
+      ADDON="$(<"${TMP_PATH}/resp")"
+      [ -z "${ADDON}" ] && continue
+      for I in ${ADDON}; do
+        unset ADDONS[${I}]
+        deleteConfigKey "addons.\"${I}\"" "${USER_CONFIG_FILE}"
+      done
+      touch ${PART1_PATH}/.build
+      ;;
+    s)
+      MSG=""
+      MSG+="$(TEXT "Name with color \"\Z4blue\Zn\" have been added, with color \"black\" are not added.\n\n")"
+      while read MODULE DESC; do
+        if arrayExistItem "${MODULE}" "${!ADDONS[@]}"; then
+          MSG+="\Z4${MODULE}\Zn"
+        else
+          MSG+="${MODULE}"
+        fi
+        MSG+=": \Z5${DESC}\Zn\n"
+      done < <(availableAddons "${ARCH}" "${KVER}")
+      DIALOG --title "$(TEXT "Addons")" \
+        --msgbox "${MSG}" 0 0
+      ;;
+    u)
+      if ! tty | grep -q "/dev/pts"; then #if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
+        MSG=""
+        MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
+        DIALOG --title "$(TEXT "Addons")" \
+          --msgbox "${MSG}" 0 0
+        return
+      fi
+      DIALOG --title "$(TEXT "Addons")" \
+        --msgbox "$(TEXT "Please upload the *.addons file.")" 0 0
+      TMP_UP_PATH=${TMP_PATH}/users
+      USER_FILE=""
+      rm -rf ${TMP_UP_PATH}
+      mkdir -p ${TMP_UP_PATH}
+      pushd ${TMP_UP_PATH}
+      rz -be
+      for F in $(ls -A 2>/dev/null); do
+        USER_FILE=${F}
+        break
+      done
+      popd
+      if [ -z "${USER_FILE}" ]; then
+        DIALOG --title "$(TEXT "Addons")" \
+          --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
+      else
+        if [ -d "${ADDONS_PATH}/$(basename ${USER_FILE} .addons)" ]; then
+          DIALOG --title "$(TEXT "Addons")" \
+            --yesno "$(TEXT "The addon already exists. Do you want to overwrite it?")" 0 0
+          RET=$?
+          [ ${RET} -eq 0 ] && return
+        fi
+        ADDON="$(untarAddon "${TMP_UP_PATH}/${USER_FILE}")"
+        if [ -n "${ADDON}" ]; then
+          [ -f "${PART3_PATH}/addons/VERSION" ] && rm -f "${PART3_PATH}/addons/VERSION"
+          DIALOG --title "$(TEXT "Addons")" \
+            --msgbox "$(printf "$(TEXT "Addon '%s' added to loader, Please enable it in 'Add an addon' menu.")" "${ADDON}")" 0 0
+        else
+          DIALOG --title "$(TEXT "Addons")" \
+            --msgbox "$(TEXT "File format not recognized!")" 0 0
+        fi
+      fi
+      ;;
+    e)
+      return
+      ;;
+    esac
+  done
 }
+
 ###############################################################################
 function moduleMenu() {
-  echo "error"
+  ARCH="x86_64"
+  VER=$(echo "${VERSION}" | sed 's/^h//')
+  if [ "${VER:0:3}" = "5.1" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "5.0" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "4.5" ]; then
+    KVER="4.14.24"
+  else
+    KVER=""
+  fi
+  NEXT="c"
+  # loop menu
+  while true; do
+    DIALOG --title "$(TEXT "Modules")" \
+      --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 \
+      s "$(TEXT "Show/Select modules")" \
+      l "$(TEXT "Select loaded modules")" \
+      u "$(TEXT "Upload a external module")" \
+      p "$(TEXT "Priority use of official drivers:") \Z4${ODP}\Zn" \
+      f "$(TEXT "Edit modules that need to be copied to DSM")" \
+      e "$(TEXT "Exit")" \
+      2>${TMP_PATH}/resp
+    [ $? -ne 0 ] && break
+    case "$(<${TMP_PATH}/resp)" in
+    s)
+      while true; do
+        DIALOG --title "$(TEXT "Modules")" \
+          --infobox "$(TEXT "Reading modules ...")" 0 0
+        ALLMODULES=$(getAllModules "${ARCH}" "${KVER}")
+        unset USERMODULES
+        declare -A USERMODULES
+        while IFS=': ' read KEY VALUE; do
+          [ -n "${KEY}" ] && USERMODULES["${KEY}"]="${VALUE}"
+        done < <(readConfigMap "modules" "${USER_CONFIG_FILE}")
+        rm -f "${TMP_PATH}/opts"
+        while read ID DESC; do
+          arrayExistItem "${ID}" "${!USERMODULES[@]}" && ACT="on" || ACT="off"
+          echo "${ID} ${DESC} ${ACT}" >>"${TMP_PATH}/opts"
+        done <<<${ALLMODULES}
+        DIALOG --title "$(TEXT "Modules")" \
+          --extra-button --extra-label "$(TEXT "Select all")" \
+          --help-button --help-label "$(TEXT "Deselect all")" \
+          --checklist "$(TEXT "Select modules to include")" 0 0 0 --file "${TMP_PATH}/opts" \
+          2>${TMP_PATH}/resp
+        RET=$?
+        case ${RET} in
+        0) # ok-button
+          resp=$(<${TMP_PATH}/resp)
+          writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
+          for ID in ${resp}; do
+            writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
+          done
+          touch ${PART1_PATH}/.build
+          break
+          ;;
+        3) # extra-button
+          writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
+          while read ID DESC; do
+            writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
+          done <<<${ALLMODULES}
+          touch ${PART1_PATH}/.build
+          ;;
+        2) # help-button
+          writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
+          touch ${PART1_PATH}/.build
+          ;;
+        1) # cancel-button
+          break
+          ;;
+        255) # ESC
+          break
+          ;;
+        esac
+      done
+      ;;
+    l)
+      DIALOG --title "$(TEXT "Modules")" \
+        --infobox "$(TEXT "Selecting loaded modules")" 0 0
+      KOLIST=""
+      for I in $(lsmod | awk -F' ' '{print $1}' | grep -v 'Module'); do
+        KOLIST+="$(getdepends "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${I}") ${I} "
+      done
+      KOLIST=($(echo ${KOLIST} | tr ' ' '\n' | sort -u))
+      writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
+      for ID in ${KOLIST[@]}; do
+        writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
+      done
+      touch ${PART1_PATH}/.build
+      ;;
+    u)
+      if ! tty | grep -q "/dev/pts"; then #if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
+        MSG=""
+        MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
+        DIALOG --title "$(TEXT "Modules")" \
+          --msgbox "${MSG}" 0 0
+        return
+      fi
+      MSG=""
+      MSG+="$(TEXT "This function is experimental and dangerous. If you don't know much, please exit.\n")"
+      MSG+="$(TEXT "The imported .ko of this function will be implanted into the corresponding arch's modules package, which will affect all models of the arch.\n")"
+      MSG+="$(TEXT "This program will not determine the availability of imported modules or even make type judgments, as please double check if it is correct.\n")"
+      MSG+="$(TEXT "If you want to remove it, please go to the \"Update Menu\" -> \"Update modules\" to forcibly update the modules. All imports will be reset.\n")"
+      MSG+="$(TEXT "Do you want to continue?")"
+      DIALOG --title "$(TEXT "Modules")" \
+        --yesno "${MSG}" 0 0
+      [ $? -ne 0 ] && return
+      DIALOG --title "$(TEXT "Modules")" \
+        --msgbox "$(TEXT "Please upload the *.ko file.")" 0 0
+      TMP_UP_PATH=${TMP_PATH}/users
+      USER_FILE=""
+      rm -rf ${TMP_UP_PATH}
+      mkdir -p ${TMP_UP_PATH}
+      pushd ${TMP_UP_PATH}
+      rz -be
+      for F in $(ls -A 2>/dev/null); do
+        USER_FILE=${F}
+        break
+      done
+      popd
+      if [ -n "${USER_FILE}" -a "${USER_FILE##*.}" = "ko" ]; then
+        addToModules ${PLATFORM} "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${TMP_UP_PATH}/${USER_FILE}"
+        [ -f "${PART3_PATH}/modules/VERSION" ] && rm -f "${PART3_PATH}/modules/VERSION"
+        DIALOG --title "$(TEXT "Modules")" \
+          --msgbox "$(printf "$(TEXT "Module '%s' added to %s-%s")" "${USER_FILE}" "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")" 0 0
+        rm -f "${TMP_UP_PATH}/${USER_FILE}"
+      else
+        DIALOG --title "$(TEXT "Modules")" \
+          --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
+      fi
+      ;;
+    p)
+      [ "${ODP}" = "false" ] && ODP='true' || ODP='false'
+      writeConfigKey "odp" "${ODP}" "${USER_CONFIG_FILE}"
+      ;;
+    f)
+      if [ -f ${USER_UP_PATH}/modulelist ]; then
+        cp -f "${USER_UP_PATH}/modulelist" "${TMP_PATH}/modulelist.tmp"
+      else
+        cp -f "${WORK_PATH}/patch/modulelist" "${TMP_PATH}/modulelist.tmp"
+      fi
+      while true; do
+        DIALOG --title "$(TEXT "Edit with caution")" \
+          --editbox "${TMP_PATH}/modulelist.tmp" 0 0 2>"${TMP_PATH}/modulelist.user"
+        [ $? -ne 0 ] && return
+        [ ! -d "${USER_UP_PATH}" ] && mkdir -p "${USER_UP_PATH}"
+        mv -f "${TMP_PATH}/modulelist.user" "${USER_UP_PATH}/modulelist"
+        dos2unix "${USER_UP_PATH}/modulelist"
+        break
+      done
+      ;;
+    e)
+      break
+      ;;
+    esac
+  done
 }
 
 ###############################################################################
@@ -202,13 +500,16 @@ function cmdlineMenu() {
     a)
       MSG=""
       MSG+="$(TEXT "Commonly used cmdlines:\n")"
+      MSG+="$(TEXT " * \Z4init_debug=yes\Zn\n    enter init debug mode.\n")"
+      usb_recovery=yes
       MSG+="$(TEXT " * \Z4disable_mtrr_trim=\Zn\n    disables kernel trim any uncacheable memory out.\n")"
       MSG+="$(TEXT " * \Z4intel_idle.max_cstate=1\Zn\n    Set the maximum C-state depth allowed by the intel_idle driver.\n")"
       MSG+="$(TEXT " * \Z4pcie_port_pm=off\Zn\n    Turn off the power management of the PCIe port.\n")"
+      MSG+="$(TEXT " * \Z4libata.force=noncq\Zn\n    Disable NCQ for all SATA ports.\n")"
       MSG+="$(TEXT " * \Z4i915.enable_guc=2\Zn\n    Enable the GuC firmware on Intel graphics hardware.(value: 1,2 or 3)\n")"
       MSG+="$(TEXT " * \Z4i915.max_vfs=7\Zn\n     Set the maximum number of virtual functions (VFs) that can be created for Intel graphics hardware.\n")"
       MSG+="$(TEXT "\nEnter the parameter name and value you need to add.\n")"
-      LINENUM=$(($(echo -e "${MSG}" | wc -l) + 8))
+      LINENUM=$(($(echo -e "${MSG}" | wc -l) + 10))
       while true; do
         DIALOG --title "$(TEXT "Cmdline")" \
           --form "${MSG}" ${LINENUM:-16} 70 2 "Name:" 1 1 "" 1 10 55 0 "Value:" 2 1 "" 2 10 55 0 \
@@ -405,13 +706,24 @@ function extractQnapFiles() {
 ###############################################################################
 # Where the magic happens!
 function make() {
+  ARCH="x86_64"
+  VER=$(echo "${VERSION}" | sed 's/^h//')
+  if [ "${VER:0:3}" = "5.1" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "5.0" ]; then
+    KVER="5.10.60"
+  elif [ "${VER:0:3}" = "4.5" ]; then
+    KVER="4.14.24"
+  else
+    KVER=""
+  fi
   MKERR_FILE="${TMP_PATH}/makeerror.log"
   rm -f "${MKERR_FILE}"
   while true; do
     # Check if all addon exists
     while IFS=': ' read ADDON PARAM; do
       [ -z "${ADDON}" ] && continue
-      if ! checkAddonExist "${ADDON}" "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}"; then
+      if ! checkAddonExist "${ADDON}" "${ARCH}" "${KVER}"; then
         echo -e "$(printf "$(TEXT "Addon %s not found!")" "${ADDON}")" >"${MKERR_FILE}"
         break 2
       fi
@@ -426,7 +738,7 @@ function make() {
     SPACELEFT=$(df --block-size=1 | grep ${LOADER_DISK_PART8} | awk '{print $4}')
     [ ${SPACELEFT} -le 268435456 ] && rm -rf "${PART8_PATH}/dl"
 
-    ${WORK_PATH}/patch.sh >"${LOG_FILE}" 2>&1
+    ${WORK_PATH}/patch.sh
     if [ $? -ne 0 ]; then
       echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")" >"${MKERR_FILE}"
       break
@@ -466,6 +778,7 @@ function editModelConf() {
       --editbox "${MODEL_CONF}" 0 0 2>"${TMP_PATH}/model.conf"
     [ $? -ne 0 ] && return
     cp -f "${TMP_PATH}/model.conf" "${MODEL_CONF}"
+    dos2unix "${MODEL_CONF}"
     (
       cd "${UNTAR_INITRD_PATH}"
       find . | cpio -o -H newc >"${MOD_INITRD_FILE}"
@@ -505,6 +818,7 @@ function advancedMenu() {
     echo "g \"$(TEXT "Show QR logo:") \Z4${QNAPLOGO}\Zn\"" >>"${TMP_PATH}/menu"
     echo "1 \"$(TEXT "Set global proxy")\"" >>"${TMP_PATH}/menu"
     echo "2 \"$(TEXT "Set github proxy")\"" >>"${TMP_PATH}/menu"
+    echo "! \"$(TEXT "Vigorously miracle")\"" >>"${TMP_PATH}/menu"
     echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
 
     DIALOG --title "$(TEXT "Advanced")" \
@@ -565,7 +879,7 @@ function advancedMenu() {
       MSG="$(TEXT "Temporary IP: (UI will not refresh)")"
       ITEMS=""
       IDX=0
-      ETHX=$(ls /sys/class/net/ | grep -v lo)
+      ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo)
       for ETH in ${ETHX}; do
         [ ${IDX} -gt 7 ] && break # Currently, only up to 8 are supported.  (<==> boot.sh L96, <==> lkm: MAX_NET_IFACES)
         IDX=$((${IDX} + 1))
@@ -637,7 +951,7 @@ function advancedMenu() {
             echo "        psk=\"${PSK}\"" >>${PART1_PATH}/wpa_supplicant.conf
             echo "}" >>${PART1_PATH}/wpa_supplicant.conf
 
-            for ETH in $(ls /sys/class/net/ | grep wlan); do
+            for ETH in $(ls /sys/class/net/ 2>/dev/null | grep wlan); do
               connectwlanif "${ETH}" && sleep 1
               MACR="$(cat /sys/class/net/${ETH}/address | sed 's/://g')"
               IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
@@ -679,7 +993,7 @@ function advancedMenu() {
       for PCI in $(lspci -d ::106 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
         MSG+="\Zb${NAME}\Zn\nPorts: "
-        PORTS=$(ls -l /sys/class/scsi_host | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+        PORTS=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
         for P in ${PORTS}; do
           if lsscsi -b | grep -v - | grep -q "\[${P}:"; then
             DUMMY="$([ "$(cat /sys/class/scsi_host/host${P}/ahci_port_cmd)" = "0" ] && echo 1 || echo 2)"
@@ -698,40 +1012,40 @@ function advancedMenu() {
       [ $(lspci -d ::104 | wc -l) -gt 0 ] && MSG+="\nRAID:\n"
       for PCI in $(lspci -d ::104 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
         PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
       done
-      [ $(lspci -d ::107 | wc -l) -gt 0 ] && MSG+="\nHBA:\n"
+      [ $(lspci -d ::107 | wc -l) -gt 0 ] && MSG+="\nSerial Attached SCSI:\n"
       for PCI in $(lspci -d ::107 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
         PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
       done
-      [ $(lspci -d ::100 | wc -l) -gt 0 ] && MSG+="\nVIRTIO:\n"
+      [ $(lspci -d ::100 | wc -l) -gt 0 ] && MSG+="\nSCSI:\n"
       for PCI in $(lspci -d ::100 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORTNUM=$(ls -l /sys/block/vd* | grep "${PCI}" | wc -l)
+        PORTNUM=$(ls -l /sys/block/* 2>/dev/null | grep "${PCI}" | wc -l)
         [ ${PORTNUM} -eq 0 ] && continue
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
       done
-      [ $(ls -l /sys/class/scsi_host | grep usb | wc -l) -gt 0 ] && MSG+="\nUSB:\n"
+      [ $(ls -l /sys/class/scsi_host 2>/dev/null | grep usb | wc -l) -gt 0 ] && MSG+="\nUSB:\n"
       for PCI in $(lspci -d ::c03 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
         PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
         [ ${PORTNUM} -eq 0 ] && continue
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
       done
-      [ $(ls -l /sys/class/mmc_host | grep mmc_host | wc -l) -gt 0 ] && MSG+="\nMMC:\n"
+      [ $(ls -l /sys/class/mmc_host 2>/dev/null | grep mmc_host | wc -l) -gt 0 ] && MSG+="\nMMC:\n"
       for PCI in $(lspci -d ::805 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORTNUM=$(ls -l /sys/block/mmc* | grep "${PCI}" | wc -l)
+        PORTNUM=$(ls -l /sys/block/mmc* 2>/dev/null | grep "${PCI}" | wc -l)
         [ ${PORTNUM} -eq 0 ] && continue
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
@@ -739,7 +1053,7 @@ function advancedMenu() {
       [ $(lspci -d ::108 | wc -l) -gt 0 ] && MSG+="\nNVME:\n"
       for PCI in $(lspci -d ::108 | awk '{print $1}'); do
         NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/nvme | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/nvme//' | sort -n)
+        PORT=$(ls -l /sys/class/nvme 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/nvme//' | sort -n)
         PORTNUM=$(lsscsi -b | grep -v - | grep "\[N:${PORT}:" | wc -l)
         MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
         NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
@@ -773,11 +1087,11 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --yesno "$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")" 0 0
       [ $? -ne 0 ] && return
-      if [ $(ls /dev/md* | wc -l) -gt 0 ]; then
+      if [ $(ls /dev/md* 2>/dev/null | wc -l) -gt 0 ]; then
         DIALOG --title "$(TEXT "Advanced")" \
           --yesno "$(TEXT "Warning:\nThe current hds is in raid, do you still want to format them?")" 0 0
         [ $? -ne 0 ] && return
-        for I in $(ls /dev/md*); do
+        for I in $(ls /dev/md* 2>/dev/null); do
           mdadm -S "${I}"
         done
       fi
@@ -996,6 +1310,13 @@ function advancedMenu() {
         writeConfigKey "github_proxy" "${PROXY}" "${USER_CONFIG_FILE}"
       fi
       ;;
+    !)
+      MSG=""
+      MSG+="$(TEXT "It is expected that all restrictions on QNAP will be lifted,\n")"
+      MSG+="$(TEXT "But since upgrading is not supported, I don not want to implement it for the time being.\n")"
+      DIALOG --title "$(TEXT "Advanced")" \
+        --msgbox "${MSG}" 0 0
+      ;;
     e) break ;;
     esac
   done
@@ -1015,6 +1336,7 @@ function editUserConfig() {
       --editbox "${USER_CONFIG_FILE}" 0 0 2>"${TMP_PATH}/userconfig"
     [ $? -ne 0 ] && return
     mv -f "${TMP_PATH}/userconfig" "${USER_CONFIG_FILE}"
+    dos2unix "${USER_CONFIG_FILE}"
     ERRORS=$(yq eval "${USER_CONFIG_FILE}" 2>&1)
     [ $? -eq 0 ] && break
     DIALOG --title "$(TEXT "Edit with caution")" \
@@ -1044,6 +1366,7 @@ function editGrubCfg() {
       --editbox "${GRUB_PATH}/grub.cfg" 0 0 2>"${TMP_PATH}/usergrub.cfg"
     [ $? -ne 0 ] && return
     mv -f "${TMP_PATH}/usergrub.cfg" "${GRUB_PATH}/grub.cfg"
+    dos2unix "${GRUB_PATH}/grub.cfg"
     break
   done
 }
@@ -1062,21 +1385,27 @@ function boot() {
 ###############################################################################
 # Shows language to user choose one
 function languageMenu() {
-  ITEMS="$(ls /usr/share/locale)"
+  rm -f "${TMP_PATH}/menu"
+  while read L; do
+    A="$(echo "$(strings "${WORK_PATH}/lang/${L}.mo" 2>/dev/null | grep "Last-Translator" | sed "s/Last-Translator://")")"
+    echo "${L} \"${A:-"anonymous"}\"" >>"${TMP_PATH}/menu"
+  done < <(ls ${WORK_PATH}/lang/*.mo 2>/dev/null | sort | sed -r 's/.*\/(.*)\.mo$/\1/')
+
   DIALOG \
-    --default-item "${LAYOUT}" --no-items --menu "$(TEXT "Choose a language")" 0 0 0 ${ITEMS} 2>${TMP_PATH}/resp
+    --default-item "${LAYOUT}" --menu "$(TEXT "Choose a language")" 0 0 0 --file "${TMP_PATH}/menu" \
+    2>${TMP_PATH}/resp
   [ $? -ne 0 ] && return
   resp=$(cat ${TMP_PATH}/resp 2>/dev/null)
   [ -z "${resp}" ] && return
   LANGUAGE=${resp}
   echo "${LANGUAGE}.UTF-8" >${PART1_PATH}/.locale
-  export LANG="${LANGUAGE}.UTF-8"
+  export LC_ALL="${LANGUAGE}.UTF-8"
 }
 
 ###############################################################################
 # Shows available keymaps to user choose one
 function keymapMenu() {
-  OPTIONS="$(ls /usr/share/keymaps/i386 | grep -v include)"
+  OPTIONS="$(ls /usr/share/keymaps/i386 2>/dev/null | grep -v include)"
   DIALOG \
     --default-item "${LAYOUT}" --no-items --menu "$(TEXT "Choose a layout")" 0 0 0 ${OPTIONS} \
     2>${TMP_PATH}/resp
@@ -1087,7 +1416,7 @@ function keymapMenu() {
     OPTIONS+="${KM::-7} "
   done < <(
     cd /usr/share/keymaps/i386/${LAYOUT}
-    ls *.map.gz
+    ls *.map.gz 2>/dev/null
   )
   DIALOG \
     --default-item "${KEYMAP}" --no-items --menu "$(TEXT "Choice a keymap")" 0 0 0 ${OPTIONS} \
@@ -1224,7 +1553,7 @@ function updateExts() {
       --infobox "$(printf "$(TEXT "Installing new %s ...")" "${1}")" 0 0
     rm -Rf "${ADDONS_PATH}/"*
     [ -f "${TMP_PATH}/addons/VERSION" ] && cp -f "${TMP_PATH}/addons/VERSION" "${ADDONS_PATH}/"
-    for PKG in $(ls ${TMP_PATH}/addons/*.addon); do
+    for PKG in $(ls ${TMP_PATH}/addons/*.addon 2>/dev/null); do
       ADDON=$(basename ${PKG} | sed 's|.addon||')
       rm -rf "${ADDONS_PATH}/${ADDON}"
       mkdir -p "${ADDONS_PATH}/${ADDON}"
@@ -1271,7 +1600,7 @@ function updateMenu() {
     echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
 
     DIALOG --title "$(TEXT "Update")" \
-      --menu "$(TEXT "Manually uploading update.zip,addons.zip,modules.zip,rp-lkms.zip to /tmp/ will skip the download.")" 0 0 0 --file "${TMP_PATH}/menu" \
+      --menu "$(TEXT "Manually uploading update.zip,addons.zip,modules.zip to /tmp/ will skip the download.")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return
     case "$(<${TMP_PATH}/resp)" in
@@ -1320,7 +1649,7 @@ function updateMenu() {
       if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
         MSG=""
         MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
-        MSG+="$(TEXT "Or upload update.zip, addons.zip, modules.zip, rp-lkms.zip to /tmp/ via DUFS will skip the download.\n")"
+        MSG+="$(TEXT "Or upload update.zip, addons.zip, modules.zip to /tmp/ via DUFS will skip the download.\n")"
         DIALOG --title "$(TEXT "Update")" \
           --msgbox "${MSG}" 0 0
         return
@@ -1339,7 +1668,7 @@ function updateMenu() {
       mkdir -p "${TMP_UP_PATH}"
       pushd "${TMP_UP_PATH}"
       rz -be
-      for F in $(ls -A); do
+      for F in $(ls -A 2>/dev/null); do
         for I in ${EXTS[@]}; do
           [[ "${F}" = ${I} ]] && USER_FILE="${F}"
         done
@@ -1385,17 +1714,21 @@ function notepadMenu() {
     --editbox "${USER_UP_PATH}/notepad" 0 0 2>"${TMP_PATH}/notepad"
   [ $? -ne 0 ] && return
   mv -f "${TMP_PATH}/notepad" "${USER_UP_PATH}/notepad"
+  dos2unix "${USER_UP_PATH}/notepad"
 }
 
 ###############################################################################
 ###############################################################################
 
 if [ "x$1" = "xb" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
+  updateAddons
   make
   boot && exit 0 || sleep 5
 fi
 # Main loop
-[ -n "${MODELID}" ] && NEXT="v" || NEXT="m"
+NEXT="m"
+[ -f "${PART1_PATH}/.build" ] && NEXT="d"
+[ -n "${MODELID}" ] && NEXT="v"
 while true; do
   echo "m \"$(TEXT "Choose a model")\"" >"${TMP_PATH}/menu"
   if [ -n "${MODELID}" ]; then
@@ -1413,7 +1746,7 @@ while true; do
     fi
   fi
   if loaderIsConfigured; then
-    echo "h \"$(TEXT "Manually edit model.conf")\"" >>"${TMP_PATH}/menu"
+    echo "h \"$(TEXT "Edit model.conf")\"" >>"${TMP_PATH}/menu"
     echo "b \"$(TEXT "Boot the loader")\"" >>"${TMP_PATH}/menu"
   fi
   echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"

@@ -4,13 +4,14 @@ set -e
 [ -z "${WORK_PATH}" -o ! -d "${WORK_PATH}/include" ] && WORK_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 . ${WORK_PATH}/include/functions.sh
+. ${WORK_PATH}/include/addons.sh
 
 export LD_LIBRARY_PATH="${WORK_PATH}/qnaptool"
 SETCFG="${WORK_PATH}/qnaptool/setcfg"
 GETCFG="${WORK_PATH}/qnaptool/getcfg"
 MODEL_NAME="$(readConfigKey "modelName" "${USER_CONFIG_FILE}")"
 
-echo "$(TEXT "Extracting rd ...")"
+echo -n "$(TEXT "Extracting rd ...")"
 rm -rf "${UNTAR_INITRD_PATH}"
 mkdir -p "${UNTAR_INITRD_PATH}"
 (
@@ -27,6 +28,7 @@ mkdir -p "${UNTAR_INITRD_PATH}"
   #fi
 )
 MODEL_CONF="${UNTAR_INITRD_PATH}/etc/model.conf"
+echo "$(TEXT "OK!")"
 
 DEVPATH2FULLPATH() {
   FULLPATH=""
@@ -42,11 +44,11 @@ PCIPATH2QNAPPATH() {
   printf "B%02d:D%02d:F%X" "0x${PCI_PATH:0:2}" "0x${PCI_PATH:3:2}" "0x${PCI_PATH:6:1}"
 }
 
-# conf
-echo "Patching conf ..."
-echo -n "" > "${MODEL_CONF}"
+# model.conf
+echo -n "$(TEXT "Patching model.conf ...")"
+echo -n "" >"${MODEL_CONF}"
 # [System Enclosure]
-for F in $(ls ${UNTAR_INITRD_PATH}/etc/model_*.conf); do
+for F in $(ls ${UNTAR_INITRD_PATH}/etc/model_*.conf 2>/dev/null); do
   MODELTMP="$(${GETCFG} "System Enclosure" "MODEL" -f "${F}" || true)"
   [ "${MODEL_NAME}" = "${MODELTMP}" ] || continue
 
@@ -81,12 +83,6 @@ for F in $(ls ${UNTAR_INITRD_PATH}/etc/model_*.conf); do
   break
 done
 
-# [Boot Enclosure]
-${SETCFG} "Boot Enclosure" "VENDOR" "QNAP" -f "${MODEL_CONF}"
-${SETCFG} "Boot Enclosure" "MODEL" "BOOT" -f "${MODEL_CONF}"
-${SETCFG} "Boot Enclosure" "MAX_DISK_NUM" 1 -f "${MODEL_CONF}"
-
-# [Boot Disk 1]
 LOADER_DISK="$(blkid | grep 'LABEL="QR8_BOOTLOADER"' | cut -d8 -f1)"
 LOADER_ID_BUS="$(udevadm info --query property --name ${LOADER_DISK} | grep ID_BUS | cut -d= -f2)"
 LOADER_DEVPATH="$(DEVPATH2FULLPATH $(udevadm info --query property --name ${LOADER_DISK} | grep DEVPATH | cut -d= -f2))"
@@ -100,21 +96,28 @@ elif [ "${LOADER_ID_BUS}" = "usb" ]; then
 else
   LOADER_DEV_PORT=0
 fi
+# [Boot Enclosure]
+${SETCFG} "Boot Enclosure" "VENDOR" "QNAP" -f "${MODEL_CONF}"
+${SETCFG} "Boot Enclosure" "MODEL" "BOOT" -f "${MODEL_CONF}"
+${SETCFG} "Boot Enclosure" "MAX_DISK_NUM" 1 -f "${MODEL_CONF}"
+${SETCFG} "Boot Enclosure" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
+# [Boot Disk 1]
 QLOADER_DEV_BUS="$(PCIPATH2QNAPPATH ${LOADER_DEV_BUS})"
 [ -n "${LOADER_SUB_BUS}" ] && QLOADER_DEV_BRIDGE_BUS="$(PCIPATH2QNAPPATH ${LOADER_SUB_BUS})"
-${SETCFG} "Boot Disk 1" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
 ${SETCFG} "Boot Disk 1" "DEV_BUS" "${QLOADER_DEV_BUS}" -f "${MODEL_CONF}"
+#${SETCFG} "Boot Disk 1" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
 [ -n "${LOADER_DEV_PORT}" ] && ${SETCFG} "Boot Disk 1" "DEV_PORT" "${LOADER_DEV_PORT}" -f "${MODEL_CONF}"
 #[ -n "${LOADER_PHY_SLOT}" ] && ${SETCFG} "Boot Disk 1" "PCI_SWITCH_PORT" "${LOADER_PHY_SLOT}" -f "${MODEL_CONF}"
 [ -n "${LOADER_SUB_BUS}" ] && ${SETCFG} "Boot Disk 1" "DEV_BRIDGE_BUS" "${QLOADER_DEV_BRIDGE_BUS}" -f "${MODEL_CONF}"
 #[ -n "${LOADER_SUB_BUS}" ] && ${SETCFG} "Boot Disk 1" "DEV_BUS" "${QLOADER_DEV_BRIDGE_BUS}" -f "${MODEL_CONF}"
 
-
 # [System Disk *]
 IDX=0
 HDDIDX=0
-for PCI in $(lspci -d ::106 | awk '{print $1}'); do  # ATA
-  NUM=$(ls -l /sys/class/scsi_host | grep "${PCI}" | wc -l)
+for PCI in $( # ATA
+  lspci -d ::106 | awk '{print $1}'
+); do
+  NUM=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | wc -l)
   FULLPATH="$(lspci -PP -s ${PCI} | awk -F' ' '{print $1}')"
   DEV_BUS="${FULLPATH%%/*}"
   [ ${#FULLPATH} -gt 7 ] && SUB_BUS="${FULLPATH##*/}" || SUB_BUS=""
@@ -133,8 +136,10 @@ for PCI in $(lspci -d ::106 | awk '{print $1}'); do  # ATA
   done
 done
 M2IDX=0
-for PCI in $(lspci -d ::108 | awk '{print $1}'); do  # NVME
-  NUM=$(ls -l /sys/class/nvme | grep "${PCI}" | wc -l)
+for PCI in $( # NVME
+  lspci -d ::108 | awk '{print $1}'
+); do
+  NUM=$(ls -l /sys/class/nvme 2>/dev/null | grep "${PCI}" | wc -l)
   FULLPATH="$(lspci -PP -s ${PCI} | awk -F' ' '{print $1}')"
   DEV_BUS="${FULLPATH%%/*}"
   [ ${#FULLPATH} -gt 7 ] && SUB_BUS="${FULLPATH##*/}" || SUB_BUS=""
@@ -189,7 +194,7 @@ for PCI in $(lspci -d ::0c03 | awk '{print $1}'); do
   FULLPATH="$(lspci -PP -s ${PCI} | awk -F' ' '{print $1}')"
   DEV_BUS="${FULLPATH%%/*}"
   QUP_DEV_BUS="$(PCIPATH2QNAPPATH ${DEV_BUS})"
-  for P in $(ls -l /sys/bus/usb/devices | grep ${PCI} | cut -d' ' -f9 | grep : | cut -d: -f1 | cut -d- -f2); do
+  for P in $(ls -l /sys/bus/usb/devices 2>/dev/null | grep ${PCI} | cut -d' ' -f9 | grep : | cut -d: -f1 | cut -d- -f2); do
     [ "${LOADER_DEVPATH}" = "${FULLPATH}" -a "${P}" = "${LOADER_DEV_PORT}" ] && continue
     IDX=$((${IDX} + 1))
     ${SETCFG} "Usb Port ${IDX}" "DEV_BUS" "${QUP_DEV_BUS}" -f "${MODEL_CONF}"
@@ -199,37 +204,84 @@ done
 [ ${IDX} -gt 0 ] && ${SETCFG} "Usb Enclosure" "MAX_PORT_NUM" ${IDX} -f "${MODEL_CONF}"
 [ ${IDX} -gt 0 ] && ${SETCFG} "Usb Enclosure" "USB3_PORT_BITMAP" "$(printf "0x%X" "${IDX}")" -f "${MODEL_CONF}"
 
-mv -f "${UNTAR_INITRD_PATH}/sbin/hal_app" "${UNTAR_INITRD_PATH}/sbin/hal_app_bak"
-#cp -f ${WORK_PATH}/qnaptool/busybox "${UNTAR_INITRD_PATH}/bin/busybox"
-cp -f ${WORK_PATH}/qnaptool/hal_app "${UNTAR_INITRD_PATH}/sbin/hal_app"
-chmod a+x ${UNTAR_INITRD_PATH}/sbin/hal_app*
+echo "$(TEXT "OK!")"
 
+# patch files
+sed -i 's/242304/242304 | 393216/g' "${UNTAR_INITRD_PATH}/sbin/hal_tool"
+mv -f "${UNTAR_INITRD_PATH}/sbin/hal_app" "${UNTAR_INITRD_PATH}/sbin/hal_app_bak"
+cp -f "${WORK_PATH}/patch/hal_app" "${UNTAR_INITRD_PATH}/sbin/hal_app"
+cp -f "${WORK_PATH}/patch/blkid" "${UNTAR_INITRD_PATH}/sbin/blkid"
+#cp -f "${WORK_PATH}/patch/busybox" "${UNTAR_INITRD_PATH}/bin/busybox"
+cp -f "${WORK_PATH}/patch/libblkid.so.1.1.0" "${UNTAR_INITRD_PATH}/lib/libblkid.so.1.1.0"
+ln -sf "libblkid.so.1.1.0" "${UNTAR_INITRD_PATH}/lib/libblkid.so.1"
+ln -sf "libblkid.so.1" "${UNTAR_INITRD_PATH}/lib/libblkid.so"
+chmod +x "${UNTAR_INITRD_PATH}/sbin/hal_app"* "${UNTAR_INITRD_PATH}/sbin/blkid" # "${UNTAR_INITRD_PATH}/bin/busybox"
+chmod +x "${UNTAR_INITRD_PATH}/lib/libblkid.so.1.1.0"
 
 Model_Name=$(cat ${UNTAR_INITRD_PATH}/etc/default_config/Model_Name.conf 2>/dev/null)
 [ -n "${Model_Name}" ] && sed -i "s/TS-KVM/${Model_Name}/g" "${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh"
 
 # addons
-echo "Patching addons ..."
+echo -n "$(TEXT "Patching addons ...")"
+
 mkdir -p "${UNTAR_INITRD_PATH}/addons"
 echo "#!/bin/sh" >"${UNTAR_INITRD_PATH}/addons/addons.sh"
 echo 'echo "addons.sh called with params ${@}"' >>"${UNTAR_INITRD_PATH}/addons/addons.sh"
 chmod +x "${UNTAR_INITRD_PATH}/addons/addons.sh"
-sed -i "\/sbin\/hal_app --boot/i    \/addons\/addons.sh i" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
-sed -i "\/sbin\/hal_app --boot/a    \/addons\/addons.sh a" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
+sed -i "\/sbin\/hal_app --boot/i    . \/addons\/addons.sh beforeboot || true" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
+sed -i "\/sbin\/hal_app --boot/a    . \/addons\/addons.sh afterboot || true" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
+sed -i "\/var\/\.boot_finished/i    . \/addons\/addons.sh beforefinish || true" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
+sed -i "\/var\/\.boot_finished/a    . \/addons\/addons.sh afterfinish || true" ${UNTAR_INITRD_PATH}/etc/init.d/init_check.sh
 
 # User addons
+declare -A ADDONS
+while IFS=': ' read KEY VALUE; do
+  [ -n "${KEY}" ] && ADDONS["${KEY}"]="${VALUE}"
+done < <(readConfigMap "addons" "${USER_CONFIG_FILE}")
+installAddon eudev
+echo "/addons/eudev.sh \${1} " >>"${UNTAR_INITRD_PATH}/addons/addons.sh" 2>"${LOG_FILE}"
+
 for ADDON in ${!ADDONS[@]}; do
   PARAMS=${ADDONS[${ADDON}]}
-  #if ! installAddon ${ADDON}; then
-  #  echo "ADDON ${ADDON} not found!" | tee -a "${LOG_FILE}"
-  #  exit 1
-  #fi
-  echo "/addons/${ADDON}.sh \${1} ${PARAMS}" >>"${UNTAR_INITRD_PATH}/addons/addons.sh" 2>"${LOG_FILE}" || dieLog
+  if ! installAddon ${ADDON}; then
+    echo "ADDON ${ADDON} not found!" | tee -a "${LOG_FILE}"
+    exit 1
+  fi
+  echo "/addons/${ADDON}.sh \${1} ${PARAMS}" >>"${UNTAR_INITRD_PATH}/addons/addons.sh" 2>"${LOG_FILE}"
 done
 
+echo "$(TEXT "OK!")"
 
-(cd "${UNTAR_INITRD_PATH}" && find . | cpio -o -H newc >"${MOD_INITRD_FILE}") >"${LOG_FILE}" 2>&1 || dieLog
+echo -n "$(TEXT "Patching modules ...")"
+# User modules
+declare -A MODULES
+while IFS=': ' read KEY VALUE; do
+  [ -n "${KEY}" ] && MODULES["${KEY}"]="${VALUE}"
+done < <(readConfigMap "modules" "${USER_CONFIG_FILE}")
+rm -rf "${TMP_PATH}/modules"
+mkdir -p "${TMP_PATH}/modules"
+ARCH="x86_64"
+KVER="$(file "${ORI_ZIMAGE_FILE}" | sed "s/.*version \(.*\)-qnap.*/\1/")"
+tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
+for F in $(ls "${TMP_PATH}/modules/modules/${KVER}-qnap/"*.ko 2>/dev/null); do
+  M=$(basename ${F})
+  [ "${ODP}" = "true" -a -f "${UNTAR_INITRD_PATH}/lib/modules/${KVER}-qnap/${M}" ] && continue
+  if arrayExistItem "${M:0:-3}" "${!MODULES[@]}"; then
+    cp -f "${F}" "${UNTAR_INITRD_PATH}/lib/modules/${KVER}-qnap/${M}"
+  else
+    rm -f "${UNTAR_INITRD_PATH}/lib/modules/${KVER}-qnap/${M}"
+  fi
+done
+mkdir -p "${UNTAR_INITRD_PATH}/lib/firmware"
+cp -Rf "${TMP_PATH}/modules/firmware/"* "${UNTAR_INITRD_PATH}/lib/firmware/"
+# [ ! -f "${WORK_PATH}/depmod" ] && ln -sf "${WORK_PATH}/kmod" "${WORK_PATH}/depmod"
+# ${WORK_PATH}/depmod -a -b ${UNTAR_INITRD_PATH} 2>/dev/null
+rm -rf "${TMP_PATH}/modules"
+
+echo "$(TEXT "OK!")"
+
+(cd "${UNTAR_INITRD_PATH}" && find . | cpio -o -H newc >"${MOD_INITRD_FILE}") >"${LOG_FILE}" 2>&1
 cp -f ${ORI_ZIMAGE_FILE} ${MOD_ZIMAGE_FILE}
 
 # Clean
-rm -rf "${UNTAR_INITRD_PATH}"
+#rm -rf "${UNTAR_INITRD_PATH}"

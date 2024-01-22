@@ -21,14 +21,14 @@ extract_rootfs2() {
 if [ $# -gt 0 ]; then
   case $1 in
   --get_boot_pd)
-    echo "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)"
+    echo "$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1 | cut -d2 -f1)"
     ;;
   --get_boot_pd_part)
-    _index=$(($(echo $1 | sed 's/.*,obj_index=//g') + 2))
-    echo "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)${_index}"
+    _index=$(($(echo $2 | sed 's/.*,obj_index=//g') + 2))
+    echo "$(blkid | grep QTS_BOOT_PART${_index} | cut -d: -f1)"
     ;;
   --boot)
-    extract_rootfs2 "$(fdisk -l 2>/dev/null | grep "^/dev" | grep \* | cut -d' ' -f1 | cut -d1 -f1)2"
+    extract_rootfs2 "$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1)"
     ;;
   *)
     /sbin/hal_app_bak "$@"

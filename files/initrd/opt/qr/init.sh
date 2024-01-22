@@ -4,6 +4,7 @@ set -e
 [ -z "${WORK_PATH}" -o ! -d "${WORK_PATH}/include" ] && WORK_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 . ${WORK_PATH}/include/functions.sh
+. ${WORK_PATH}/include/addons.sh
 
 [ -z "${LOADER_DISK}" ] && die "$(TEXT "Loader is not init!")"
 
@@ -17,7 +18,7 @@ printf "\033[1;32m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
 printf "\033[1;44m%*s\033[0m\n" ${COLUMNS} ""
 
 # Get first MAC address
-ETHX=$(ls /sys/class/net/ | grep -v lo) || true
+ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
 # No network devices
 [ $(echo ${ETHX} | wc -w) -le 0 ] && die "$(TEXT "Network devices not found!")"
 
@@ -44,6 +45,9 @@ initConfigKey "keymap" "" "${USER_CONFIG_FILE}"
 initConfigKey "zimage-hash" "" "${USER_CONFIG_FILE}"
 initConfigKey "initrd-hash" "" "${USER_CONFIG_FILE}"
 initConfigKey "cmdline" "{}" "${USER_CONFIG_FILE}"
+initConfigKey "addons" "{}" "${USER_CONFIG_FILE}"
+initConfigKey "addons.reboottoloader" "" "${USER_CONFIG_FILE}"
+initConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
 
 # _sort_netif "$(readConfigKey "addons.sortnetif" "${USER_CONFIG_FILE}")"
 
@@ -167,8 +171,8 @@ QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
 if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
   IP="$(getIP)"
   [ -n "${IP}" ] && URL="http://${IP}:7681" || URL="http://qr:7681/"
-  python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "bl" -o "${TMP_PATH}/qrcode.png"
-  [ -f "${TMP_PATH}/qrcode.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode.png" >/dev/null 2>/dev/null || true
+  python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "0" -o "${TMP_PATH}/qrcode_init.png"
+  [ -f "${TMP_PATH}/qrcode_init.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode_init.png" >/dev/null 2>/dev/null || true
 fi
 
 # Check memory
@@ -176,3 +180,8 @@ RAM=$(free -m | awk '/Mem:/{print$2}')
 if [ ${RAM} -le 3500 ]; then
   echo -e "\033[1;33m$(TEXT "You have less than 4GB of RAM, if errors occur in loader creation, please increase the amount of memory.")\033[0m\n"
 fi
+
+mkdir -p "${ADDONS_PATH}"
+mkdir -p "${MODULES_PATH}"
+
+updateAddons

@@ -35,11 +35,9 @@ repackInitrd "br/initrd-qr" "files/initrd" "/tmp/files/p8/initrd-qr"
 echo "Copying files"
 sudo cp -Rf "files/p1/"* "/tmp/files/p1"
 sudo cp -Rf "files/p8/"* "/tmp/files/p8"
-# Get extractor, LKM, addons and Modules
-getLKMs "/tmp/files/p8/lkms" true
+# Get addons and Modules
 getAddons "/tmp/files/p8/addons" true
 getModules "/tmp/files/p8/modules" true
-getExtractor "/tmp/files/p8/extractor"
 
 sync
 

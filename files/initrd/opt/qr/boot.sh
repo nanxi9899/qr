@@ -27,7 +27,6 @@ TITLE="BOOTING:"
 [ "${BUS}" = "usb" ] && TITLE+=" [${BUS^^} flashdisk]" || TITLE+=" [${BUS^^} DoM]"
 printf "\033[1;33m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
 
-
 # Check if QNAP ramdisk changed, patch it if necessary
 INITRD_HASH="$(readConfigKey "initrd-hash" "${USER_CONFIG_FILE}")"
 INITRD_HASH_CUR="$(sha256sum "${ORI_INITRD_FILE}" | awk '{print $1}')"
@@ -49,7 +48,8 @@ VERSION="$(readConfigKey "version" "${USER_CONFIG_FILE}")"
 SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
 
 mkdir -p /mnt/SN
-mount ${LOADER_DISK}5 /mnt/SN && echo -ne "[main]\nserial = ${SN}\n" >/mnt/SN/usbdom.conf; sync && umount ${LOADER_DISK}5
+mount ${LOADER_DISK}5 /mnt/SN && echo -ne "[main]\nserial = ${SN}\n" >/mnt/SN/usbdom.conf
+sync && umount ${LOADER_DISK}5
 
 DMI="$(dmesg | grep -i "DMI:" | sed 's/\[.*\] DMI: //i')"
 CPU="$(echo $(cat /proc/cpuinfo | grep 'model name' | uniq | awk -F':' '{print $2}'))"
@@ -70,7 +70,11 @@ for D in $(lsblk -dpno NAME); do
   fi
 done
 [ ${HASATA} = "0" ] && echo -e "\033[1;33m*** $(TEXT "Please insert at least one sata/scsi disk for system installation, except for the bootloader disk.") ***\033[0m"
+
 declare -A CMDLINE
+if grep -q "qnap_recovery_mode=1" /proc/cmdline; then
+  CMDLINE['qnap_recovery_mode']="1"
+fi
 if [ ${EFI} -eq 1 ]; then
   CMDLINE['withefi']=""
 else
@@ -108,7 +112,7 @@ if [ "${DIRECT}" = "true" ]; then
   reboot
   exit 0
 else
-  ETHX=$(ls /sys/class/net/ | grep -v lo) || true
+  ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
   echo "$(printf "$(TEXT "Detected %s network cards.")" "$(echo ${ETHX} | wc -w)")"
   echo "$(TEXT "Checking Connect.")"
   COUNT=0
@@ -183,8 +187,8 @@ else
   if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
     IP="$(getIP)"
     [ -n "${IP}" ] && URL="http://${IP}/" || URL="https://www.qnap.com/zh-hk/software/qfinder-pro"
-    python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "br" -o "${TMP_PATH}/qrcode.png"
-    [ -f "${TMP_PATH}/qrcode.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode.png" >/dev/null 2>/dev/null || true
+    python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "7" -o "${TMP_PATH}/qrcode_boot.png"
+    [ -f "${TMP_PATH}/qrcode_boot.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode_boot.png" >/dev/null 2>/dev/null || true
   fi
 
   # Executes QNAP kernel via KEXEC
@@ -199,6 +203,10 @@ else
   for T in $(w | grep -v "TTY" | awk -F' ' '{print $2}'); do
     echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
   done
+
+  # Clear logs for dbgutils addons
+  # rm -rf "${PART1_PATH}/logs" >/dev/null 2>&1 || true
+
   KERNELWAY="$(readConfigKey "kernelway" "${USER_CONFIG_FILE}")"
   [ "${KERNELWAY}" = "kexec" ] && kexec -i -a -e || poweroff
   exit 0

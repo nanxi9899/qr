@@ -1,0 +1,18 @@
+# English translations for QR package.
+# Copyright (C) 2023 THE QR'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the QR package.
+# Ing <wjz304>, 2023.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: QR\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2024-01-20 16:07+0800\n"
+"PO-Revision-Date: 2024-01-20 16:10+0800\n"
+"Last-Translator: Ing <wjz304>\n"
+"Language-Team: English (United States) <i18n-zh@RROrg>\n"
+"Language: en_US\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Poedit 3.4.2\n"

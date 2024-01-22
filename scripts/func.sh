@@ -13,13 +13,11 @@ export TOKEN="${1}"
 function convertpo2mo() {
   echo "Convert po2mo begin"
   local DEST_PATH="${1:-lang}"
-  if [ $(find ${DEST_PATH}/ -name "*.po" | wc -l) -gt 0 ]; then
-    for P in $(ls ${DEST_PATH}/*.po); do
-      # Use msgfmt command to compile the .po file into a binary .mo file
-      echo "msgfmt ${P} to ${P/.po/.mo}"
-      msgfmt ${P} -o ${P/.po/.mo}
-    done
-  fi
+  for P in $(ls ${DEST_PATH}/*.po 2>/dev/null); do
+    # Use msgfmt command to compile the .po file into a binary .mo file
+    echo "msgfmt ${P} to ${P/.po/.mo}"
+    msgfmt ${P} -o ${P/.po/.mo}
+  done
   echo "Convert po2mo end"
 }
 
@@ -49,6 +47,73 @@ function getBuildroot() {
   done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
 
   echo "Getting Buildroot end"
+}
+
+# Get latest addons and install its
+# $1 path
+# $2 (true|false[d]) include prerelease
+function getAddons() {
+  echo "Getting Addons begin"
+  local DEST_PATH="${1:-addons}"
+  local CACHE_DIR="/tmp/addons"
+  local CACHE_FILE="/tmp/addons.zip"
+  if [ "${2}" = "true" ]; then
+    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases" | jq -r ".[0].tag_name")
+  else
+    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/latest" | jq -r ".tag_name")
+  fi
+  while read ID NAME; do
+    if [ "${NAME}" = "addons.zip" ]; then
+      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-addons/releases/assets/${ID}" -o "${CACHE_FILE}")
+      echo "TAG=${TAG}; Status=${STATUS}"
+      [ ${STATUS} -ne 200 ] && exit 1
+    fi
+  done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  [ ! -f "${CACHE_FILE}" ] && exit 1
+  rm -rf "${DEST_PATH}"
+  mkdir -p "${DEST_PATH}"
+  # Install Addons
+  rm -rf "${CACHE_DIR}"
+  mkdir -p "${CACHE_DIR}"
+  unzip "${CACHE_FILE}" -d "${CACHE_DIR}"
+  echo "Installing addons to ${DEST_PATH}"
+  [ -f /tmp/addons/VERSION ] && cp -f /tmp/addons/VERSION ${DEST_PATH}/
+  for PKG in $(ls ${CACHE_DIR}/*.addon 2>/dev/null); do
+    ADDON=$(basename "${PKG}" .addon)
+    mkdir -p "${DEST_PATH}/${ADDON}"
+    echo "Extracting ${PKG} to ${DEST_PATH}/${ADDON}"
+    tar -xaf "${PKG}" -C "${DEST_PATH}/${ADDON}"
+  done
+  echo "Getting Addons end"
+}
+
+# Get latest modules
+# $1 path
+# $2 (true|false[d]) include prerelease
+function getModules() {
+  echo "Getting Modules begin"
+  local DEST_PATH="${1:-addons}"
+  local CACHE_FILE="/tmp/modules.zip"
+  rm -f "${CACHE_FILE}"
+  if [ "${2}" = "true" ]; then
+    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases" | jq -r ".[0].tag_name")
+  else
+    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/latest" | jq -r ".tag_name")
+  fi
+  while read ID NAME; do
+    if [ "${NAME}" = "modules.zip" ]; then
+      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-modules/releases/assets/${ID}" -o "${CACHE_FILE}")
+      echo "TAG=${TAG}; Status=${STATUS}"
+      [ ${STATUS} -ne 200 ] && exit 1
+    fi
+  done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  [ ! -f "${CACHE_FILE}" ] && exit 1
+  # Unzip Modules
+  rm -rf "${DEST_PATH}"
+  mkdir -p "${DEST_PATH}"
+  unzip "${CACHE_FILE}" -d "${DEST_PATH}"
+  rm -f "${CACHE_FILE}"
+  echo "Getting Modules end"
 }
 
 # repack initrd
@@ -108,7 +173,7 @@ function resizeImg() {
   echo -e "d\n\nn\n\n\n\n\nn\nw" | sudo fdisk "${OUTPUT_FILE}"
   LOOPX=$(sudo losetup -f)
   sudo losetup -P ${LOOPX} "${OUTPUT_FILE}"
-  sudo e2fsck -fp $(ls ${LOOPX}* | sort -n | tail -1)
-  sudo resize2fs $(ls ${LOOPX}* | sort -n | tail -1)
+  sudo e2fsck -fp $(ls ${LOOPX}* 2>/dev/null | sort -n | tail -1)
+  sudo resize2fs $(ls ${LOOPX}* 2>/dev/null | sort -n | tail -1)
   sudo losetup -d ${LOOPX}
 }

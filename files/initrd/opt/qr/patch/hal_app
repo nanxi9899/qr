@@ -1,21 +1,23 @@
 #!/bin/sh
 
 extract_rootfs2() {
+  [ -z "$1" ] && return 1
+  echo "==== hal_app: extract_rootfs2 $1 ====" 1>>/dev/kmsg 2>>/dev/kmsg
   _flash_tmp="/flashfs_tmp"
-  [ -d "$_flash_tmp" ] || /bin/mkdir $_flash_tmp
-  /bin/mount $1 $_flash_tmp -o ro
+  [ -d "${_flash_tmp}" ] || /bin/mkdir ${_flash_tmp} 1>>/dev/kmsg 2>>/dev/kmsg
+  [ -f "${_flash_tmp}/boot/rootfs2.bz" ] || /bin/mount $1 ${_flash_tmp} -o ro 1>>/dev/kmsg 2>>/dev/kmsg
   if [ $? != 0 ]; then
-    /bin/echo "hal_app: mount $1 failed."
-    /bin/umount $1 1>/dev/null 2>&1
+    /bin/echo "hal_app: mount $1 failed." 1>>/dev/kmsg 2>>/dev/kmsg
     return 1
   else
-    /bin/cat ${_flash_tmp}/boot/rootfs2.bz | unlzma -c | tar -xf - -C / 1>/dev/null 2>&1
+    /bin/cat ${_flash_tmp}/boot/rootfs2.bz | unlzma -c | tar -xf - -C / 1>>/dev/kmsg 2>>/dev/kmsg
     #/bin/tar -xjf ${_flash_tmp}/boot/rootfs2.bz -C / 1>/dev/null 2>&1
-    /bin/echo "hal_app: extract_rootfs2 successful."
+    /bin/echo "hal_app: extract_rootfs2 successful." 1>>/dev/kmsg 2>>/dev/kmsg
+    /bin/umount $1 1>>/dev/kmsg 2>>/dev/kmsg
+    /bin/sync
+    ls / >>/dev/kmsg
+    return 0
   fi
-  /bin/umount $1 1>/dev/null 2>&1
-  /bin/sync
-  return 0
 }
 
 if [ $# -gt 0 ]; then
@@ -28,7 +30,14 @@ if [ $# -gt 0 ]; then
     echo "$(blkid | grep QTS_BOOT_PART${_index} | cut -d: -f1)"
     ;;
   --boot)
-    extract_rootfs2 "$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1)"
+    idx=0
+    while [ "$idx" -lt "60" ]; do
+      _boot_pd_part="$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1)"
+      [ -n "${_boot_pd_part}" ] && extract_rootfs2 "${_boot_pd_part}"
+      [ -d /usr ] && break
+      idx=$(($idx + 1))
+      sleep 1
+    done
     ;;
   *)
     /sbin/hal_app_bak "$@"

@@ -5,29 +5,15 @@
 # This is free software, licensed under the MIT License.
 # See /LICENSE for more information.
 #
+# sudo apt update
+# sudo apt install -y autoconf automake autopoint gettext build-essential bison flex libtool dosfstools e2fsprogs
+#
 
-GRUB=${1:-"grub-2.06"}
+GRUB=${1:-"grub-2.12"}
 BIOS=${2:-"i386-pc i386-efi x86_64-efi"}
 NAME=${3:-"QR"}
 
-curl -#kLO https://ftp.gnu.org/gnu/grub/${GRUB}.tar.gz
-tar -zxvf ${GRUB}.tar.gz
-
-pushd ${GRUB}
-for B in ${BIOS}; do
-  b=${B}
-  b=(${b//-/ })
-  echo "Make ${b[@]} ..."
-
-  mkdir -p ${B}
-  pushd ${B}
-  ../configure --prefix=$PWD/usr -sbindir=$PWD/sbin --sysconfdir=$PWD/etc --disable-werror --target=${b[0]} --with-platform=${b[1]}
-  make
-  make install
-  popd
-done
-popd
-
+# Create image
 rm -f grub.img
 dd if=/dev/zero of=grub.img bs=1M seek=1792 count=0
 echo -e "n\np\n1\n\n+64M\nn\np\n2\n\n+384M\nn\np\n3\n\n+384M\nn\ne\n\n\nn\n\n+16M\nn\n\n+16M\nn\n\n+16M\nn\n\n+896M\na\n1\nw\nq\n" | fdisk grub.img
@@ -35,7 +21,7 @@ fdisk -l grub.img
 
 LOOPX=$(sudo losetup -f)
 sudo losetup -P ${LOOPX} grub.img
-sudo mkdosfs -F32 -n QTS_BOOT ${LOOPX}p1   # mkdosfs: Label can be no longer than 11 characters
+sudo mkdosfs -F32 -n QTS_BOOT ${LOOPX}p1 # mkdosfs: Label can be no longer than 11 characters
 sudo mkfs.ext2 -F -L QTS_BOOT_PART2 ${LOOPX}p2
 sudo mkfs.ext2 -F -L QTS_BOOT_PART3 ${LOOPX}p3
 # ${LOOPX}p4 is EXTEND
@@ -57,15 +43,35 @@ EOF
 #
 # This problem can actually be ignored. The file has been moved successfully.
 #
-# This error usually occurs when you try to move a file on a file system that does not support ownership, such as FAT32 or NTFS. 
+# This error usually occurs when you try to move a file on a file system that does not support ownership, such as FAT32 or NTFS.
 # On these file systems, the owners and groups of all files are fixed and cannot be changed.
 #
-# If you need to move files on such a file system, 
+# If you need to move files on such a file system,
 # you can use the --no-preserve=ownership option to tell the mv command not to try to preserve ownership of the files.
-# 
+#
 sudo mv device.map ${NAME}1/boot/grub/device.map
 
+# Install grub
+rm -rf grub
+git clone --depth=1 -b ${GRUB} https://git.savannah.gnu.org/git/grub.git grub
+pushd grub
+./bootstrap
+./autogen.sh
+popd
+
 for B in ${BIOS}; do
+  b=(${B//-/ })
+  echo "Make ${B} ..."
+  mkdir -p grub/${B}
+  RET=0
+  pushd grub/${B}
+  ../configure --prefix=$PWD/usr -sbindir=$PWD/sbin --sysconfdir=$PWD/etc --disable-werror --target=${b[0]} --with-platform=${b[1]}
+  make -j$(nproc) && make -j$(nproc) install
+  RET=$?
+  popd
+  [ ${RET:-0} -ne 0 ] && break
+
+  echo "Install ${B} ..."
   args=""
   args+=" ${LOOPX} --target=${B} --no-floppy --recheck --grub-mkdevicemap=${NAME}1/boot/grub/device.map --boot-directory=${NAME}1/boot"
   if [[ "${B}" == *"efi" ]]; then
@@ -73,7 +79,7 @@ for B in ${BIOS}; do
   else
     args+=" --root-directory=${NAME}1"
   fi
-  sudo ${GRUB}/${B}/grub-install ${args}
+  sudo grub/${B}/grub-install ${args}
 done
 
 if [ -d ${NAME}1/boot/grub/fonts -a -f /usr/share/grub/unicode.pf2 ]; then
@@ -86,4 +92,5 @@ sudo umount ${LOOPX}p1
 sudo losetup -d ${LOOPX}
 sudo rm -rf ${NAME}1
 
+rm -f grub.img.gz
 gzip grub.img

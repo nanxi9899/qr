@@ -3,8 +3,8 @@
 # 1 - Platform
 # 2 - Kernel Version
 function getAllModules() {
-  ARCH=${1}
-  KVER=${2}
+  local ARCH=${1}
+  local KVER=${2}
 
   if [ -z "${ARCH}" -o -z "${KVER}" ]; then
     echo ""
@@ -31,9 +31,9 @@ function getAllModules() {
 # 2 - Kernel Version
 # 3 - ko file
 function addToModules() {
-  ARCH=${1}
-  KVER=${2}
-  KOFILE=${3}
+  local ARCH=${1}
+  local KVER=${2}
+  local KOFILE=${3}
 
   if [ -z "${ARCH}" -o -z "${KVER}" -o -z "${KOFILE}" ]; then
     echo ""
@@ -53,9 +53,9 @@ function addToModules() {
 # 2 - Kernel Version
 # 3 - ko name
 function delToModules() {
-  PLATFORM=${1}
-  KVER=${2}
-  KONAME=${3}
+  local PLATFORM=${1}
+  local KVER=${2}
+  local KONAME=${3}
 
   if [ -z "${PLATFORM}" -o -z "${KVER}" -o -z "${KONAME}" ]; then
     echo ""
@@ -77,8 +77,8 @@ function delToModules() {
 function getdepends() {
   function _getdepends() {
     if [ -f "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" ]; then
-      depends=($(modinfo "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" | grep depends: | awk -F: '{print $2}' | awk '$1=$1' | sed 's/,/ /g'))
-      if [ ${#depends[*]} -gt 0 ]; then
+      depends=($(modinfo "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" 2>/dev/null | grep depends: | awk -F: '{print $2}' | awk '$1=$1' | sed 's/,/ /g'))
+      if [ ${#depends[@]} -gt 0 ]; then
         for k in ${depends[@]}; do
           echo "${k}"
           _getdepends "${k}"
@@ -86,9 +86,9 @@ function getdepends() {
       fi
     fi
   }
-  PLATFORM=${1}
-  KVER=${2}
-  KONAME=${3}
+  local PLATFORM=${1}
+  local KVER=${2}
+  local KONAME=${3}
 
   if [ -z "${PLATFORM}" -o -z "${KVER}" -o -z "${KONAME}" ]; then
     echo ""
@@ -98,7 +98,7 @@ function getdepends() {
   rm -rf "${TMP_PATH}/modules"
   mkdir -p "${TMP_PATH}/modules"
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
-  DPS=($(_getdepends ${KONAME} | tr ' ' '\n' | sort -u))
+  local DPS=($(_getdepends ${KONAME} | tr ' ' '\n' | sort -u))
   echo ${DPS[@]}
   rm -rf "${TMP_PATH}/modules"
 }

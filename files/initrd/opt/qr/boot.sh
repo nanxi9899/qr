@@ -51,9 +51,9 @@ mkdir -p /mnt/SN
 mount ${LOADER_DISK}5 /mnt/SN && echo -ne "[main]\nserial = ${SN}\n" >/mnt/SN/usbdom.conf
 sync && umount ${LOADER_DISK}5
 
-DMI="$(dmesg | grep -i "DMI:" | sed 's/\[.*\] DMI: //i')"
-CPU="$(echo $(cat /proc/cpuinfo | grep 'model name' | uniq | awk -F':' '{print $2}'))"
-MEM="$(free -m | grep -i mem | awk '{print$2}') MB"
+DMI="$(dmesg 2>/dev/null | grep -i "DMI:" | sed 's/\[.*\] DMI: //i')"
+CPU="$(echo $(cat /proc/cpuinfo 2>/dev/null | grep 'model name' | uniq | awk -F':' '{print $2}'))"
+MEM="$(free -m 2>/dev/null | grep -i mem | awk '{print $2}') MB"
 
 echo -e "$(TEXT "Model:") \033[1;36m${MODELNAME}\033[0m"
 echo -e "$(TEXT "Build:") \033[1;36m${VERSION}\033[0m"
@@ -91,7 +91,7 @@ CMDLINE['log_buf_len']="32M"
 # Read cmdline
 while IFS=': ' read KEY VALUE; do
   [ -n "${KEY}" ] && CMDLINE["${KEY}"]="${VALUE}"
-done < <(readConfigMap "cmdline" "${USER_CONFIG_FILE}")
+done <<<$(readConfigMap "cmdline" "${USER_CONFIG_FILE}")
 
 # Prepare command line
 CMDLINE_LINE=""
@@ -106,45 +106,44 @@ echo -e "$(TEXT "Cmdline:\n")\033[1;36m${CMDLINE_LINE}\033[0m"
 DIRECT="$(readConfigKey "directboot" "${USER_CONFIG_FILE}")"
 if [ "${DIRECT}" = "true" ]; then
   CMDLINE_DIRECT=$(echo ${CMDLINE_LINE} | sed 's/>/\\\\>/g') # Escape special chars
-  grub-editenv ${GRUB_PATH}/grubenv set qnap_cmdline="${CMDLINE_DIRECT}"
+  grub-editenv ${USER_GRUBENVFILE} set qnap_cmdline="${CMDLINE_DIRECT}"
   echo -e "\033[1;33m$(TEXT "Reboot to boot directly in QNAP")\033[0m"
-  grub-editenv ${GRUB_PATH}/grubenv set next_entry="direct"
+  grub-editenv ${USER_GRUBENVFILE} set next_entry="direct"
   reboot
   exit 0
 else
   ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
   echo "$(printf "$(TEXT "Detected %s network cards.")" "$(echo ${ETHX} | wc -w)")"
-  echo "$(TEXT "Checking Connect.")"
+  echo -en "$(TEXT "Checking Connect.")"
   COUNT=0
   BOOTIPWAIT="$(readConfigKey "bootipwait" "${USER_CONFIG_FILE}")"
   [ -z "${BOOTIPWAIT}" ] && BOOTIPWAIT=10
   while [ ${COUNT} -lt $((${BOOTIPWAIT} + 32)) ]; do
-    hasConnect="false"
+    MSG=""
     for N in ${ETHX}; do
-      if ethtool ${N} | grep 'Link detected' | grep -q 'yes'; then
-        echo -en "${N} "
-        hasConnect="true"
+      if ethtool ${N} 2>/dev/null | grep 'Link detected' | grep -q 'yes'; then
+        MSG+="${N} "
       fi
     done
-    if [ ${hasConnect} = "true" ]; then
-      echo -en "connected.\n"
+    if [ -n "${MSG}" ]; then
+      echo -en "\r${MSG}$(TEXT "connected.")\n"
       break
     fi
     COUNT=$((${COUNT} + 1))
     echo -n "."
     sleep 1
   done
-  echo "$(TEXT "Waiting IP.(For reference only)")"
+  echo "$(TEXT "Waiting IP.")"
   for N in ${ETHX}; do
     COUNT=0
     DRIVER=$(ls -ld /sys/class/net/${N}/device/driver 2>/dev/null | awk -F '/' '{print $NF}')
     echo -en "${N}(${DRIVER}): "
     while true; do
-      if ! ip link show ${N} | grep -q 'UP'; then
+      if ! ip link show ${N} 2>/dev/null | grep -q 'UP'; then
         echo -en "\r${N}(${DRIVER}): $(TEXT "DOWN")\n"
         break
       fi
-      if ethtool ${N} | grep 'Link detected' | grep -q 'no'; then
+      if ethtool ${N} 2>/dev/null | grep 'Link detected' | grep -q 'no'; then
         echo -en "\r${N}(${DRIVER}): $(TEXT "NOT CONNECTED")\n"
         break
       fi
@@ -164,12 +163,12 @@ else
   done
   BOOTWAIT="$(readConfigKey "bootwait" "${USER_CONFIG_FILE}")"
   [ -z "${BOOTWAIT}" ] && BOOTWAIT=10
-  w | awk '{print $1" "$2" "$4" "$5" "$6}' >WB
+  w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WB
   MSG=""
   while test ${BOOTWAIT} -ge 0; do
     MSG="$(printf "\033[1;33m$(TEXT "%2ds (Changing access(ssh/web) status will interrupt boot)")\033[0m" "${BOOTWAIT}")"
     echo -en "\r${MSG}"
-    w | awk '{print $1" "$2" "$4" "$5" "$6}' >WC
+    w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WC
     if ! diff WB WC >/dev/null 2>&1; then
       echo -en "\r\033[1;33m$(TEXT "access(ssh/web) status has changed and booting is interrupted.")\033[0m\n"
       rm -f WB WC
@@ -200,7 +199,7 @@ else
     kexec -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
   fi
   echo -e "\033[1;37m$(TEXT "Booting ...")\033[0m"
-  for T in $(w | grep -v "TTY" | awk -F' ' '{print $2}'); do
+  for T in $(w 2>/dev/null | grep -v "TTY" | awk -F' ' '{print $2}'); do
     echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
   done
 

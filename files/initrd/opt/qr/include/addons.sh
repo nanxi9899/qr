@@ -7,15 +7,19 @@ function availableAddons() {
     echo ""
     return 1
   fi
-  while read D; do
+  for D in $(find "${ADDONS_PATH}" -maxdepth 1 -type d 2>/dev/null | sort); do
     [ ! -f "${D}/manifest.yml" ] && continue
     ADDON=$(basename ${D})
     checkAddonExist "${ADDON}" "${1}" "${2}" || continue
     SYSTEM=$(readConfigKey "system" "${D}/manifest.yml")
     [ "${SYSTEM}" = "true" ] && continue
-    DESC="$(readConfigKey "description" "${D}/manifest.yml")"
-    echo -e "${ADDON}\t${DESC}"
-  done < <(find "${ADDONS_PATH}" -maxdepth 1 -type d | sort)
+    LOCALE="${LC_ALL%%.*}"
+    DESC=""
+    [ -z "${DESC}" ] && DESC="$(readConfigKey "description.${LOCALE:-"en_US"}" "${D}/manifest.yml")"
+    [ -z "${DESC}" ] && DESC="$(readConfigKey "description.en_US" "${D}/manifest.yml")"
+    [ -z "${DESC}" ] && DESC="$(readConfigKey "description" "${D}/manifest.yml")"
+    echo -e "${ADDON}\t${DESC:-"unknown"}"
+  done
 }
 
 ###############################################################################
@@ -44,28 +48,39 @@ function checkAddonExist() {
 # 1 - Addon id
 # 2 - Arch
 # 3 - Kernel Version
+# Return ERROR if not installed
 function installAddon() {
   if [ -z "${1}" ]; then
+    echo "ERROR: installAddon: Addon not defined"
     return 1
   fi
-  ADDON="${1}"
+  local ADDON="${1}"
   mkdir -p "${TMP_PATH}/${ADDON}"
-  HAS_FILES=0
+  local HAS_FILES=0
   # First check generic files
   if [ -f "${ADDONS_PATH}/${ADDON}/all.tgz" ]; then
-    tar -zxf "${ADDONS_PATH}/${ADDON}/all.tgz" -C "${TMP_PATH}/${ADDON}"
+    tar -zxf "${ADDONS_PATH}/${ADDON}/all.tgz" -C "${TMP_PATH}/${ADDON}" 2>"${LOG_FILE}"
+    if [ $? -ne 0 ]; then
+      return 1
+    fi
     HAS_FILES=1
   fi
   # Now check specific platform files
   if [ -f "${ADDONS_PATH}/${ADDON}/${2}-${3}.tgz" ]; then
-    tar -zxf "${ADDONS_PATH}/${ADDON}/${2}-${3}.tgz" -C "${TMP_PATH}/${ADDON}"
+    tar -zxf "${ADDONS_PATH}/${ADDON}/${2}-${3}.tgz" -C "${TMP_PATH}/${ADDON}" 2>"${LOG_FILE}"
+    if [ $? -ne 0 ]; then
+      return 1
+    fi
     HAS_FILES=1
   fi
   # If has files to copy, copy it, else return error
-  [ ${HAS_FILES} -ne 1 ] && return 1
-  cp -f "${TMP_PATH}/${ADDON}/install.sh" "${UNTAR_INITRD_PATH}/addons/${ADDON}.sh" 2>"${LOG_FILE}"
-  chmod +x "${UNTAR_INITRD_PATH}/addons/${ADDON}.sh"
-  [ -d ${TMP_PATH}/${ADDON}/root ] && (cp -rnf "${TMP_PATH}/${ADDON}/root/"* "${UNTAR_INITRD_PATH}/" 2>"${LOG_FILE}")
+  if [ ${HAS_FILES} -ne 1 ]; then
+    echo "ERROR: installAddon: ${ADDON} addon not found" >"${LOG_FILE}"
+    return 1
+  fi
+  cp -f "${TMP_PATH}/${ADDON}/install.sh" "${INITRD_PATH}/addons/${ADDON}.sh" 2>"${LOG_FILE}"
+  chmod +x "${INITRD_PATH}/addons/${ADDON}.sh"
+  [ -d ${TMP_PATH}/${ADDON}/root ] && (cp -rnf "${TMP_PATH}/${ADDON}/root/"* "${INITRD_PATH}/" 2>"${LOG_FILE}")
   rm -rf "${TMP_PATH}/${ADDON}"
   return 0
 }
@@ -82,22 +97,9 @@ function untarAddon() {
   rm -rf "${TMP_PATH}/addon"
   mkdir -p "${TMP_PATH}/addon"
   tar -xaf "${1}" -C "${TMP_PATH}/addon" || return
-  ADDON=$(readConfigKey "name" "${TMP_PATH}/addon/manifest.yml")
+  local ADDON=$(readConfigKey "name" "${TMP_PATH}/addon/manifest.yml")
   [ -z "${ADDON}" ] && return
   rm -rf "${ADDONS_PATH}/${ADDON}"
   mv -f "${TMP_PATH}/addon" "${ADDONS_PATH}/${ADDON}"
   echo "${ADDON}"
-}
-
-###############################################################################
-# Detect if has new local plugins to install/reinstall
-function updateAddons() {
-  for F in $(ls ${PART3_PATH}/*.addon 2>/dev/null); do
-    ADDON=$(basename "${F}" | sed 's|.addon||')
-    rm -rf "${ADDONS_PATH}/${ADDON}"
-    mkdir -p "${ADDONS_PATH}/${ADDON}"
-    echo "Installing ${F} to ${ADDONS_PATH}/${ADDON}"
-    tar -xaf "${F}" -C "${ADDONS_PATH}/${ADDON}"
-    rm -f "${F}"
-  done
 }

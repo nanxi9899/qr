@@ -26,6 +26,7 @@ ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
 if [ ! -f "${USER_CONFIG_FILE}" ]; then
   touch "${USER_CONFIG_FILE}"
 fi
+
 initConfigKey "qnaplogo" "true" "${USER_CONFIG_FILE}"
 initConfigKey "directboot" "false" "${USER_CONFIG_FILE}"
 initConfigKey "prerelease" "false" "${USER_CONFIG_FILE}"
@@ -53,7 +54,7 @@ initConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
 
 for ETH in ${ETHX}; do
   [ "${ETH::4}" = "wlan" ] && connectwlanif "${ETH}" && sleep 1
-  MACR="$(cat /sys/class/net/${ETH}/address | sed 's/://g')"
+  MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
   IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
   if [ -n "${IPR}" ]; then
     ip addr add ${IPC}/24 dev ${ETH}
@@ -65,13 +66,20 @@ done
 # Get the VID/PID if we are in USB
 VID="0x46f4"
 PID="0x0001"
+TYPE="DoM"
 BUS=$(getBus "${LOADER_DISK}")
 
 if [ "${BUS}" = "usb" ]; then
-  VID="0x$(udevadm info --query property --name ${LOADER_DISK} | grep ID_VENDOR_ID | cut -d= -f2)"
-  PID="0x$(udevadm info --query property --name ${LOADER_DISK} | grep ID_MODEL_ID | cut -d= -f2)"
+  VID="0x$(udevadm info --query property --name ${LOADER_DISK} 2>/dev/null | grep ID_VENDOR_ID | cut -d= -f2)"
+  PID="0x$(udevadm info --query property --name ${LOADER_DISK} 2>/dev/null | grep ID_MODEL_ID | cut -d= -f2)"
+  TYPE="flashdisk"
 elif [ "${BUS}" != "sata" -a "${BUS}" != "scsi" -a "${BUS}" != "nvme" -a "${BUS}" != "mmc" ]; then
-  die "$(TEXT "Loader disk neither USB or SATA/SCSI/NVME/MMC DoM")"
+  if [ "LOCALBUILD" = "${LOADER_DISK}" ]; then
+    echo "LOCALBUILD MODE"
+    TYPE="PC"
+  else
+    die "$(TEXT "Loader disk neither USB or SATA/SCSI/NVME/MMC DoM")"
+  fi
 fi
 
 # Save variables to user config file
@@ -79,7 +87,7 @@ writeConfigKey "vid" ${VID} "${USER_CONFIG_FILE}"
 writeConfigKey "pid" ${PID} "${USER_CONFIG_FILE}"
 
 # Inform user
-echo -e "$(TEXT "Loader disk:") \033[1;32m${LOADER_DISK}\033[0m (\033[1;32m${BUS^^} flashdisk\033[0m)"
+echo -e "$(TEXT "Loader disk:") \033[1;32m${LOADER_DISK}\033[0m (\033[1;32m${BUS^^} ${TYPE}\033[0m)"
 
 # Load keymap name
 LAYOUT="$(readConfigKey "layout" "${USER_CONFIG_FILE}")"
@@ -103,23 +111,22 @@ fi
 
 # If is to boot automatically, do it
 if [ ${BOOT} -eq 1 ]; then
-  boot.sh && exit 0
+  ${WORK_PATH}/boot.sh && exit 0
 fi
 
 # Wait for an IP
 echo "$(printf "$(TEXT "Detected %s network cards.")" "$(echo ${ETHX} | wc -w)")"
-echo "$(TEXT "Checking Connect.")"
+echo -en "$(TEXT "Checking Connect.")"
 COUNT=0
 while [ ${COUNT} -lt 30 ]; do
-  hasConnect="false"
+  MSG=""
   for N in ${ETHX}; do
-    if ethtool ${N} | grep 'Link detected' | grep -q 'yes'; then
-      echo -en "${N} "
-      hasConnect="true"
+    if ethtool ${N} 2>/dev/null | grep 'Link detected' | grep -q 'yes'; then
+      MSG+="${N} "
     fi
   done
-  if [ "${hasConnect}" = "true" ]; then
-    echo -en "connected.\n"
+  if [ -n "${MSG}" ]; then
+    echo -en "\r${MSG}$(TEXT "connected.")\n"
     break
   fi
   COUNT=$((${COUNT} + 1))
@@ -132,11 +139,11 @@ for N in ${ETHX}; do
   DRIVER=$(ls -ld /sys/class/net/${N}/device/driver 2>/dev/null | awk -F '/' '{print $NF}')
   echo -en "${N}(${DRIVER}): "
   while true; do
-    if ! ip link show ${N} | grep -q 'UP'; then
+    if ! ip link show ${N} 2>/dev/null | grep -q 'UP'; then
       echo -en "\r${N}(${DRIVER}): $(TEXT "DOWN")\n"
       break
     fi
-    if ethtool ${N} | grep 'Link detected' | grep -q 'no'; then
+    if ethtool ${N} 2>/dev/null | grep 'Link detected' | grep -q 'no'; then
       echo -en "\r${N}(${DRIVER}): $(TEXT "NOT CONNECTED")\n"
       break
     fi
@@ -164,7 +171,7 @@ echo -e "$(TEXT "TTYD: \033[1;34mhttp://qr:7681/\033[0m")"
 echo -e "$(TEXT "DUFS: \033[1;34mhttp://qr:7304/\033[0m")"
 echo -e "$(TEXT "TTYD&DUFS: \033[1;34mhttp://qr:80/\033[0m")"
 echo
-echo -e "$(TEXT "Default SSH Root password is") \033[1;31mqr\033[0m"
+echo -e "$(TEXT "Default SSH \033[1;31mroot\033[0m password is") \033[1;31mqr\033[0m"
 echo
 
 QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
@@ -176,12 +183,10 @@ if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
 fi
 
 # Check memory
-RAM=$(free -m | awk '/Mem:/{print$2}')
-if [ ${RAM} -le 3500 ]; then
+RAM=$(free -m 2>/dev/null | awk '/Mem:/{print $2}')
+if [ ${RAM:-0} -le 3500 ]; then
   echo -e "\033[1;33m$(TEXT "You have less than 4GB of RAM, if errors occur in loader creation, please increase the amount of memory.")\033[0m\n"
 fi
 
 mkdir -p "${ADDONS_PATH}"
 mkdir -p "${MODULES_PATH}"
-
-updateAddons

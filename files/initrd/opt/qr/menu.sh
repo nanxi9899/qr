@@ -10,9 +10,10 @@
 
 alias DIALOG='dialog --backtitle "$(backtitle)" --colors --aspect 50'
 
-# Check partition 3 space, if < 2GiB is necessary clean cache folder
+# Check partition 8 space, if < 2GiB is necessary clean cache folder
+PACELEFT=$(df -m ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
 CLEARCACHE=0
-if [ $(cat "/sys/block/${LOADER_DISK/\/dev\//}/${LOADER_DISK_PART3/\/dev\//}/size") -lt 4194304 ]; then
+if [ ${PACELEFT:-0} -lt 430 ]; then
   CLEARCACHE=1
 fi
 
@@ -20,7 +21,7 @@ fi
 IP="$(getIP)"
 
 # Debug flag
-# DEBUG=0
+# DEBUG=""
 
 MODELID="$(readConfigKey "modelID" "${USER_CONFIG_FILE}")"
 MODELNAME="$(readConfigKey "modelName" "${USER_CONFIG_FILE}")"
@@ -46,7 +47,11 @@ fi
 ###############################################################################
 # Mounts backtitle dynamically
 function backtitle() {
-  BACKTITLE="${QR_TITLE}"
+  BACKTITLE=""
+  if [ "LOCALBUILD" = "${LOADER_DISK}" ]; then
+    BACKTITLE="LOCAL "
+  fi
+  BACKTITLE+="${QR_TITLE}"
   if [ -n "${MODELNAME}" ]; then
     BACKTITLE+=" ${MODELNAME}"
   else
@@ -83,28 +88,41 @@ function backtitle() {
 ###############################################################################
 # Shows available models to user choose one
 function modelMenu() {
-  local DATA=$(curl -skL "https://www.qnap.com.cn/api/v1/download/models?locale_set=en-us")
-  if [ -z "${DATA}" ]; then
-    echo "error"
-  fi
   if [ -z "${1}" ]; then
     DIALOG --title "$(TEXT "Model")" \
-      --infobox "$(TEXT "Getting models")" 0 0
-    while true; do
-      echo "" >"${TMP_PATH}/menu"
-      while IFS=':' read MODELID NAME TYPE; do
-        BAY="$(echo $DATA | jq -r --arg type "$TYPE" '.bayTypeList[] | select(.bayType == $type) | .bayName')"
-        echo "${MODELID} \"\Z1${NAME}\Zn \Z2${BAY}\Zn\"" >>"${TMP_PATH}/menu"
-      done < <(echo $DATA | jq -r '.modelList[] | select(.product_line_id == 1 and (.category_id == "1" or .category_id == "2")) | .modelID + ":" + .name + ":" + .type')
-      DIALOG \
-        --menu "$(TEXT "Choose the model")" 0 0 0 --file "${TMP_PATH}/menu" \
-        2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
-      resp=$(<${TMP_PATH}/resp)
-      [ -z "${resp}" ] && return
-      break
-    done
+      --infobox "$(TEXT "Getting models ...")" 0 0
+  fi
+  local DATA=$(curl -skL --connect-timeout 10 "https://www.qnap.com.cn/api/v1/download/models?locale_set=en-us")
+  if [ -z "${DATA}" -o ! "$(echo "${DATA}" | jq -r '.success' 2>/dev/null)" = "true" ]; then
+    if [ -z "${1}" ]; then
+      MSG="$(TEXT "Network error, please check the network connection and try again.")"
+      DIALOG --title "$(TEXT "Model")" \
+        --msgbox "${MSG}" 0 0
+    fi
+    return 1
+  fi
+  echo -n "" >"${TMP_PATH}/menu"
+  while IFS=':' read MODELID NAME TYPE; do
+    BAY="$(echo $DATA | jq -r --arg type "$TYPE" '.bayTypeList[] | select(.bayType == $type) | .bayName')"
+    echo "${MODELID} \"\Z1${NAME}\Zn \Z2${BAY}\Zn\"" >>"${TMP_PATH}/menu"
+  done <<<$(echo $DATA | jq -r '.modelList[] | select(.product_line_id == 1 and (.category_id == "1" or .category_id == "2")) | .modelID + ":" + .name + ":" + .type')
+  if [ ! -s "${TMP_PATH}/menu" ]; then
+    if [ -z "${1}" ]; then
+      MSG="$(TEXT "Network error, please check the network connection and try again.")"
+      DIALOG --title "$(TEXT "Model")" \
+        --msgbox "${MSG}" 0 0
+    fi
+    return 1
+  fi
+  if [ -z "${1}" ]; then
+    DIALOG \
+      --menu "$(TEXT "Choose the model")" 0 0 0 --file "${TMP_PATH}/menu" \
+      2>${TMP_PATH}/resp
+    [ $? -ne 0 ] && return 1
+    resp=$(<${TMP_PATH}/resp)
+    [ -z "${resp}" ] && return
   else
+    if ! grep -q "^${1} " "${TMP_PATH}/menu"; then return 1; fi
     resp="${1}"
   fi
   # If user change model, clean build* and pat* and SN
@@ -135,28 +153,39 @@ function modelMenu() {
 ###############################################################################
 # Shows available buildnumbers from a model to user choose one
 function versionMenu() {
-  local DATA=$(curl -skL "https://www.qnap.com.cn/api/v1/download/files?locale_set=en-us&model_id=${MODELID}")
-  if [ -z "${DATA}" ]; then
-    echo "error"
+  if [ -z "${1}" ]; then
+    DIALOG --title "$(TEXT "Version")" \
+      --infobox "$(TEXT "Getting versions ...")" 0 0
+  fi
+  local DATA=$(curl -skL --connect-timeout 10 "https://www.qnap.com.cn/api/v1/download/files?locale_set=en-us&model_id=${MODELID}")
+  if [ -z "${DATA}" -o ! "$(echo "${DATA}" | jq -r '.success' 2>/dev/null)" = "true" ]; then
+    MSG="$(TEXT "Network error, please check the network connection and try again.")"
+    DIALOG --title "$(TEXT "Version")" \
+      --msgbox "${MSG}" 0 0
+    return 1
+  fi
+  echo $DATA | jq '.downloads.firmware[] | select(.category == "QTS" and (.name == "QTS" or .name == "QuTS hero")) | .version' >"${TMP_PATH}/menu"
+  if [ ! -s "${TMP_PATH}/menu" ]; then
+    MSG="$(TEXT "No available versions to choose, please rechoose another model.")"
+    DIALOG --title "$(TEXT "Version")" \
+      --msgbox "${MSG}" 0 0
+    return 1
   fi
   if [ -z "${1}" ]; then
-    DIALOG --title "$(TEXT "Model")" \
-      --infobox "$(TEXT "Getting versions")" 0 0
-    echo $DATA | jq '.downloads.firmware[] | select(.category == "QTS" and (.name == "QTS" or .name == "QuTS hero")) | .version' >"${TMP_PATH}/menu"
     DIALOG \
       --no-items --menu "$(TEXT "Choose a version")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
-    [ $? -ne 0 ] && return
+    [ $? -ne 0 ] && return 1
     resp=$(<${TMP_PATH}/resp)
     [ -z "${resp}" ] && return
   else
-    if ! arrayExistItem "${1}" ${ITEMS}; then return; fi
+    if ! grep -q "${1}" "${TMP_PATH}/menu"; then return 1; fi
     resp="${1}"
   fi
   if [ "${PRODUCTVER}" = "${resp}" ]; then
-    DIALOG --title "$(TEXT "Product Version")" \
+    DIALOG --title "$(TEXT "Version")" \
       --yesno "$(printf "$(TEXT "The current version has been set to %s. Do you want to reset the version?")" "${PRODUCTVER}")" 0 0
-    [ $? -ne 0 ] && return
+    [ $? -ne 0 ] && return 1
   fi
 
   VERSION="${resp}"
@@ -174,6 +203,14 @@ function versionMenu() {
   rm -f "${MOD_ZIMAGE_FILE}" "${MOD_INITRD_FILE}"
   touch ${PART1_PATH}/.build
 
+}
+
+###############################################################################
+# Parse Img
+function ParseImg() {
+  DIALOG --title "$(TEXT "Parse img")" \
+    --msgbox "$(TEXT "This function has not yet been implemented, so stay tuned!")" 0 0
+  return 0
 }
 
 ###############################################################################
@@ -198,7 +235,7 @@ function addonMenu() {
     declare -A ADDONS
     while IFS=': ' read KEY VALUE; do
       [ -n "${KEY}" ] && ADDONS["${KEY}"]="${VALUE}"
-    done < <(readConfigMap "addons" "${USER_CONFIG_FILE}")
+    done <<<$(readConfigMap "addons" "${USER_CONFIG_FILE}")
 
     DIALOG --title "$(TEXT "Addons")" \
       --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 \
@@ -215,7 +252,7 @@ function addonMenu() {
       while read ADDON DESC; do
         arrayExistItem "${ADDON}" "${!ADDONS[@]}" && continue # Check if addon has already been added
         echo "${ADDON} \"${DESC}\"" >>"${TMP_PATH}/menu"
-      done < <(availableAddons "${ARCH}" "${KVER}")
+      done <<<$(availableAddons "${ARCH}" "${KVER}")
       if [ ! -f "${TMP_PATH}/menu" ]; then
         DIALOG --title "$(TEXT "Addons")" \
           --msgbox "$(TEXT "No available addons to add")" 0 0
@@ -269,12 +306,12 @@ function addonMenu() {
           MSG+="${MODULE}"
         fi
         MSG+=": \Z5${DESC}\Zn\n"
-      done < <(availableAddons "${ARCH}" "${KVER}")
+      done <<<$(availableAddons "${ARCH}" "${KVER}")
       DIALOG --title "$(TEXT "Addons")" \
         --msgbox "${MSG}" 0 0
       ;;
     u)
-      if ! tty | grep -q "/dev/pts"; then #if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
+      if ! tty 2>/dev/null | grep -q "/dev/pts"; then #if ! tty 2>/dev/null | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
         MSG=""
         MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
         DIALOG --title "$(TEXT "Addons")" \
@@ -306,7 +343,7 @@ function addonMenu() {
         fi
         ADDON="$(untarAddon "${TMP_UP_PATH}/${USER_FILE}")"
         if [ -n "${ADDON}" ]; then
-          [ -f "${PART3_PATH}/addons/VERSION" ] && rm -f "${PART3_PATH}/addons/VERSION"
+          [ -f "${ADDONS_PATH}/VERSION" ] && rm -f "${ADDONS_PATH}/VERSION"
           DIALOG --title "$(TEXT "Addons")" \
             --msgbox "$(printf "$(TEXT "Addon '%s' added to loader, Please enable it in 'Add an addon' menu.")" "${ADDON}")" 0 0
         else
@@ -344,7 +381,7 @@ function moduleMenu() {
       l "$(TEXT "Select loaded modules")" \
       u "$(TEXT "Upload a external module")" \
       p "$(TEXT "Priority use of official drivers:") \Z4${ODP}\Zn" \
-      f "$(TEXT "Edit modules that need to be copied to DSM")" \
+      f "$(TEXT "Edit modules that need to be copied to QNAP")" \
       e "$(TEXT "Exit")" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
@@ -358,7 +395,7 @@ function moduleMenu() {
         declare -A USERMODULES
         while IFS=': ' read KEY VALUE; do
           [ -n "${KEY}" ] && USERMODULES["${KEY}"]="${VALUE}"
-        done < <(readConfigMap "modules" "${USER_CONFIG_FILE}")
+        done <<<$(readConfigMap "modules" "${USER_CONFIG_FILE}")
         rm -f "${TMP_PATH}/opts"
         while read ID DESC; do
           arrayExistItem "${ID}" "${!USERMODULES[@]}" && ACT="on" || ACT="off"
@@ -404,7 +441,7 @@ function moduleMenu() {
       DIALOG --title "$(TEXT "Modules")" \
         --infobox "$(TEXT "Selecting loaded modules")" 0 0
       KOLIST=""
-      for I in $(lsmod | awk -F' ' '{print $1}' | grep -v 'Module'); do
+      for I in $(lsmod 2>/dev/null | awk -F' ' '{print $1}' | grep -v 'Module'); do
         KOLIST+="$(getdepends "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${I}") ${I} "
       done
       KOLIST=($(echo ${KOLIST} | tr ' ' '\n' | sort -u))
@@ -415,7 +452,7 @@ function moduleMenu() {
       touch ${PART1_PATH}/.build
       ;;
     u)
-      if ! tty | grep -q "/dev/pts"; then #if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
+      if ! tty 2>/dev/null | grep -q "/dev/pts"; then #if ! tty 2>/dev/null | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
         MSG=""
         MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
         DIALOG --title "$(TEXT "Modules")" \
@@ -446,7 +483,7 @@ function moduleMenu() {
       popd
       if [ -n "${USER_FILE}" -a "${USER_FILE##*.}" = "ko" ]; then
         addToModules ${PLATFORM} "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${TMP_UP_PATH}/${USER_FILE}"
-        [ -f "${PART3_PATH}/modules/VERSION" ] && rm -f "${PART3_PATH}/modules/VERSION"
+        [ -f "${MODULES_PATH}/VERSION" ] && rm -f "${MODULES_PATH}/VERSION"
         DIALOG --title "$(TEXT "Modules")" \
           --msgbox "$(printf "$(TEXT "Module '%s' added to %s-%s")" "${USER_FILE}" "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")" 0 0
         rm -f "${TMP_UP_PATH}/${USER_FILE}"
@@ -501,7 +538,6 @@ function cmdlineMenu() {
       MSG=""
       MSG+="$(TEXT "Commonly used cmdlines:\n")"
       MSG+="$(TEXT " * \Z4init_debug=yes\Zn\n    enter init debug mode.\n")"
-      usb_recovery=yes
       MSG+="$(TEXT " * \Z4disable_mtrr_trim=\Zn\n    disables kernel trim any uncacheable memory out.\n")"
       MSG+="$(TEXT " * \Z4intel_idle.max_cstate=1\Zn\n    Set the maximum C-state depth allowed by the intel_idle driver.\n")"
       MSG+="$(TEXT " * \Z4pcie_port_pm=off\Zn\n    Turn off the power management of the PCIe port.\n")"
@@ -542,7 +578,7 @@ function cmdlineMenu() {
       declare -A CMDLINE
       while IFS=': ' read KEY VALUE; do
         [ -n "${KEY}" ] && CMDLINE["${KEY}"]="${VALUE}"
-      done < <(readConfigMap "cmdline" "${USER_CONFIG_FILE}")
+      done <<<$(readConfigMap "cmdline" "${USER_CONFIG_FILE}")
       if [ ${#CMDLINE[@]} -eq 0 ]; then
         DIALOG --title "$(TEXT "Cmdline")" \
           --msgbox "$(TEXT "No user cmdline to remove")" 0 0
@@ -604,12 +640,8 @@ function cmdlineMenu() {
 ###############################################################################
 # Extract linux and ramdisk files from the QNAP .pat
 function extractQnapFiles() {
-  MKERR_FILE="${1:-"${TMP_PATH}/makeerror.log"}"
   IMGURL="$(readConfigKey "imgurl" "${USER_CONFIG_FILE}")"
   IMGSUM="$(readConfigKey "imgsum" "${USER_CONFIG_FILE}")"
-
-  # Check disk space left
-  SPACELEFT=$(df --block-size=1 | grep ${LOADER_DISK_PART8} | awk '{print $4}')
 
   ZIPFILE="${IMGURL##*\/}"
   ZIPPATH="${PART8_PATH}/dl/${ZIPFILE}"
@@ -626,19 +658,21 @@ function extractQnapFiles() {
     fi
     mkdir -p "${PART8_PATH}/dl"
 
-    echo "$(printf "$(TEXT "Downloading %s ...")" "${ZIPFILE}")"
+    echo -n "$(printf "$(TEXT "Downloading %s ...")" "${ZIPFILE}")"
+    # Check disk space left
+    SPACELEFT=$(df --block-size=1 ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
     # Discover remote file size
-    FILESIZE=$(curl -k -sLI "${IMGURL}" | grep -i Content-Length | awk '{print$2}')
-    if [ 0${FILESIZE} -ge 0${SPACELEFT} ]; then
+    FILESIZE=$(curl -skLI --connect-timeout 10 "${IMGURL}" | grep -i Content-Length | tail -n 1 | tr -d '\r\n' | awk '{print $2}')
+    if [ ${FILESIZE:-0} -ge ${SPACELEFT:-0} ]; then
       # No disk space to download, change it to RAMDISK
       ZIPPATH="${TMP_PATH}/${ZIPFILE}"
     fi
-    STATUS=$(curl -k -w "%{http_code}" -L "${IMGURL}" -o "${ZIPPATH}")
+    STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${IMGURL}" -o "${ZIPPATH}")
     RET=$?
-    if [ ${RET} -ne 0 -o ${STATUS} -ne 200 ]; then
+    if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
       rm -f "${ZIPPATH}"
       MSG="$(printf "$(TEXT "Check internet or cache disk space.\nError: %d:%d")" "${RET}" "${STATUS}")"
-      echo -e "${MSG}" >"${MKERR_FILE}"
+      echo -e "${MSG}" >"${LOG_FILE}"
       return 1
     fi
   fi
@@ -646,26 +680,22 @@ function extractQnapFiles() {
   echo -n "$(printf "$(TEXT "Checking hash of %s: ")" "${ZIPFILE}")"
   if [ "$(md5sum ${ZIPPATH} | awk '{print $1}')" != "${IMGSUM}" ]; then
     rm -f ${ZIPPATH}
-    echo -e "$(TEXT "md5 hash of zip not match, Please reget zip data from the version menu and try again!")" >"${MKERR_FILE}"
+    echo -e "$(TEXT "md5 hash of zip not match, Please reget zip data from the version menu and try again!")" >"${LOG_FILE}"
     return 1
   fi
   echo "$(TEXT "OK")"
 
-  SPACELEFT=$(df --block-size=1 | awk '/'${LOADER_DEVICE_NAME}'8/{print$4}') # Check disk space left
-
-  echo "$(TEXT "Extracting zip ...")"
+  echo -n "$(TEXT "Extracting zip ...")"
   rm -f "${TMP_PATH}/${IMGNAME}.img"
   unzip "${ZIPPATH}" -d "${TMP_PATH}" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 -o ! -f "${TMP_PATH}/${IMGNAME}.img" ]; then
-    cat "${LOG_FILE}" >"${MKERR_FILE}"
     return 1
   fi
   echo "$(TEXT "OK")"
   echo -n "$(TEXT "Encrypting img ...")"
-  rm -rf "${TMP_PATH}/${IMGNAME}.tar.gz"
+  rm -f "${TMP_PATH}/${IMGNAME}.tar.gz"
   ${WORK_PATH}/qnaptool/PC1 d QNAPNASVERSION4 "${TMP_PATH}/${IMGNAME}.img" "${TMP_PATH}/${IMGNAME}.tar.gz" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 -o ! -f "${TMP_PATH}/${IMGNAME}.tar.gz" ]; then
-    cat "${LOG_FILE}" >"${MKERR_FILE}"
     return 1
   fi
   echo "$(TEXT "OK")"
@@ -681,7 +711,6 @@ function extractQnapFiles() {
   mkdir "${UNTAR_IMG_PATH}"
   tar -zxf "${TMP_PATH}/${IMGNAME}.tar.gz" -C "${UNTAR_IMG_PATH}" ${BOOTFILES[@]} >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 -o ! -f "${UNTAR_IMG_PATH}/initrd.boot" ]; then
-    cat "${LOG_FILE}" >"${MKERR_FILE}"
     return 1
   fi
   echo "$(TEXT "OK")"
@@ -695,10 +724,10 @@ function extractQnapFiles() {
   echo -n "$(TEXT "Copying files: ")"
   [ -d "${PART2_PATH}/boot" ] && rm -rf "${PART2_PATH}/boot"
   [ -d "${PART3_PATH}/boot" ] && rm -rf "${PART3_PATH}/boot"
-  cp -rf "${UNTAR_IMG_PATH}" "${PART2_PATH}"
-  cp -rf "${UNTAR_IMG_PATH}" "${PART3_PATH}"
+  cp -rf "${UNTAR_IMG_PATH}" "${PART2_PATH}" >"${LOG_FILE}" 2>&1
+  cp -rf "${UNTAR_IMG_PATH}" "${PART3_PATH}" >"${LOG_FILE}" 2>&1
   # clear
-  rm -rf "${TMP_PATH}/${IMGNAME}"/*
+  rm -rf "${TMP_PATH}/${IMGNAME}"*
   rm -rf "${UNTAR_IMG_PATH}"
   echo "$(TEXT "OK")"
 }
@@ -717,42 +746,35 @@ function make() {
   else
     KVER=""
   fi
-  MKERR_FILE="${TMP_PATH}/makeerror.log"
-  rm -f "${MKERR_FILE}"
+  rm -f "${LOG_FILE}"
   while true; do
-    # Check if all addon exists
-    while IFS=': ' read ADDON PARAM; do
-      [ -z "${ADDON}" ] && continue
-      if ! checkAddonExist "${ADDON}" "${ARCH}" "${KVER}"; then
-        echo -e "$(printf "$(TEXT "Addon %s not found!")" "${ADDON}")" >"${MKERR_FILE}"
-        break 2
-      fi
-    done < <(readConfigMap "addons" "${USER_CONFIG_FILE}")
-
     if [ ! -f "${ORI_ZIMAGE_FILE}" -o ! -f "${ORI_INITRD_FILE}" ]; then
       extractQnapFiles
       [ $? -ne 0 ] && break
     fi
 
     # Check disk space left
-    SPACELEFT=$(df --block-size=1 | grep ${LOADER_DISK_PART8} | awk '{print $4}')
+    SPACELEFT=$(df --block-size=1 ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
     [ ${SPACELEFT} -le 268435456 ] && rm -rf "${PART8_PATH}/dl"
 
     ${WORK_PATH}/patch.sh
     if [ $? -ne 0 ]; then
-      echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")" >"${MKERR_FILE}"
+      echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")"
       break
     fi
 
     rm -f ${PART1_PATH}/.build
+    echo "$(TEXT "Cleaning ...")"
+    # rm -rf "${INITRD_PATH}"
+    rm -f "${LOG_FILE}"
     echo "$(TEXT "Ready!")"
     sleep 3
     break
-  done 2>&1 | DIALOG --title "$(TEXT "Main menu")" --cr-wrap --no-collapse \
+  done 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
     --progressbox "$(TEXT "Making ...")" 20 100
-  if [ -f "${MKERR_FILE}" ]; then
+  if [ -f "${LOG_FILE}" ]; then
     DIALOG --title "$(TEXT "Error")" \
-      --msgbox "$(cat ${MKERR_FILE})" 0 0
+      --msgbox "$(cat ${LOG_FILE})" 0 0
     return 1
   else
     return 0
@@ -762,12 +784,12 @@ function make() {
 ###############################################################################
 # Permits user edit the grub.cfg
 function editModelConf() {
-  mkdir -p "${UNTAR_INITRD_PATH}"
+  mkdir -p "${INITRD_PATH}"
   (
-    cd "${UNTAR_INITRD_PATH}"
+    cd "${INITRD_PATH}"
     cat "${MOD_INITRD_FILE}" | cpio -idm >/dev/null
   )
-  MODEL_CONF="${UNTAR_INITRD_PATH}/etc/model.conf"
+  MODEL_CONF="${INITRD_PATH}/etc/model.conf"
   if [ ! -f "${MODEL_CONF}" ]; then
     DIALOG --title "$(TEXT "Error")" \
       --msgbox "$(TEXT "model.conf not found!")" 0 0
@@ -780,12 +802,420 @@ function editModelConf() {
     cp -f "${TMP_PATH}/model.conf" "${MODEL_CONF}"
     dos2unix "${MODEL_CONF}"
     (
-      cd "${UNTAR_INITRD_PATH}"
-      find . | cpio -o -H newc >"${MOD_INITRD_FILE}"
-    ) >"${LOG_FILE}" 2>&1 || dieLog
+      cd "${INITRD_PATH}"
+      find . 2>/dev/null | cpio -o -H newc >"${MOD_INITRD_FILE}"
+    ) >/dev/null 2>"${LOG_FILE}" || dieLog
     break
   done
-  rm -rf "${UNTAR_INITRD_PATH}"
+  rm -rf "${INITRD_PATH}"
+}
+
+###############################################################################
+# Permits user edit the user config
+function editUserConfig() {
+  while true; do
+    DIALOG --title "$(TEXT "Edit with caution")" \
+      --editbox "${USER_CONFIG_FILE}" 0 0 2>"${TMP_PATH}/userconfig"
+    [ $? -ne 0 ] && return
+    mv -f "${TMP_PATH}/userconfig" "${USER_CONFIG_FILE}"
+    dos2unix "${USER_CONFIG_FILE}"
+    ERRORS=$(checkConfigFile "${USER_CONFIG_FILE}")
+    [ $? -eq 0 ] && break
+    DIALOG --title "$(TEXT "Edit with caution")" \
+      --msgbox "${ERRORS}" 0 0
+  done
+  OLDMODEL=${MODEL}
+  OLDPRODUCTVER=${PRODUCTVER}
+  OLDBUILDNUM=${BUILDNUM}
+  MODEL="$(readConfigKey "model" "${USER_CONFIG_FILE}")"
+  PRODUCTVER="$(readConfigKey "productver" "${USER_CONFIG_FILE}")"
+  BUILDNUM="$(readConfigKey "buildnum" "${USER_CONFIG_FILE}")"
+  SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
+
+  if [ "${MODEL}" != "${OLDMODEL}" -o "${PRODUCTVER}" != "${OLDPRODUCTVER}" -o "${BUILDNUM}" != "${OLDBUILDNUM}" ]; then
+    # Remove old files
+    rm -f "${MOD_ZIMAGE_FILE}"
+    rm -f "${MOD_INITRD_FILE}"
+  fi
+  touch ${PART1_PATH}/.build
+}
+
+###############################################################################
+# Permits user edit the grub.cfg
+function editGrubCfg() {
+  while true; do
+    DIALOG --title "$(TEXT "Edit with caution")" \
+      --editbox "${USER_GRUB_CONFIG}" 0 0 2>"${TMP_PATH}/usergrub.cfg"
+    [ $? -ne 0 ] && return
+    mv -f "${TMP_PATH}/usergrub.cfg" "${USER_GRUB_CONFIG}"
+    dos2unix "${USER_GRUB_CONFIG}"
+    break
+  done
+}
+
+###############################################################################
+# Set static IP
+function setStaticIP() {
+  MSG="$(TEXT "Temporary IP: (UI will not refresh)")"
+  ITEMS=""
+  IDX=0
+  ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo)
+  for ETH in ${ETHX}; do
+    [ ${IDX} -gt 7 ] && break # Currently, only up to 8 are supported.  (<==> boot.sh L96, <==> lkm: MAX_NET_IFACES)
+    IDX=$((${IDX} + 1))
+    MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
+    IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
+    ITEMS+="${ETH}(${MACR}) ${IDX} 1 ${IPR:-\"\"} ${IDX} 22 20 16 "
+  done
+  echo ${ITEMS} >"${TMP_PATH}/opts"
+  DIALOG --title "$(TEXT "Advanced")" \
+    --form "${MSG}" 10 44 ${IDX} --file "${TMP_PATH}/opts" \
+    2>"${TMP_PATH}/resp"
+  [ $? -ne 0 ] && return
+  (
+    IDX=1
+    for ETH in ${ETHX}; do
+      MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
+      IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
+      IPC="$(cat "${TMP_PATH}/resp" | sed -n "${IDX}p")"
+      if [ -n "${IPC}" -a "${IPR}" != "${IPC}" ]; then
+        if ! echo "${IPC}" | grep -q "/"; then
+          IPC="${IPC}/24"
+        fi
+        ip addr add ${IPC} dev ${ETH}
+        writeConfigKey "network.${MACR}" "${IPC}" "${USER_CONFIG_FILE}"
+        sleep 1
+      elif [ -z "${IPC}" ]; then
+        deleteConfigKey "network.${MACR}" "${USER_CONFIG_FILE}"
+      fi
+      IDX=$((${IDX} + 1))
+    done
+    sleep 1
+    IP="$(getIP)"
+  ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+    --progressbox "$(TEXT "Setting IP ...")" 20 100
+  return
+}
+
+###############################################################################
+# Set wireless account
+function setWirelessAccount() {
+  DIALOG --title "$(TEXT "Advanced")" \
+    --infobox "$(TEXT "Scanning ...")" 0 0
+  ITEM=$(iw wlan0 scan 2>/dev/null | grep SSID: | awk '{print $2}')
+  MSG=""
+  MSG+="$(TEXT "Scanned SSIDs:\n")"
+  for I in $(iw wlan0 scan 2>/dev/null | grep SSID: | awk '{print $2}'); do MSG+="${I}\n"; done
+  LINENUM=$(($(echo -e "${MSG}" | wc -l) + 8))
+  while true; do
+    SSID=$(cat ${PART1_PATH}/wpa_supplicant.conf 2>/dev/null | grep -i SSID | cut -d'=' -f2)
+    PSK=$(cat ${PART1_PATH}/wpa_supplicant.conf 2>/dev/null | grep -i PSK | cut -d'=' -f2)
+    SSID="${SSID//\"/}"
+    PSK="${PSK//\"/}"
+    DIALOG --title "$(TEXT "Advanced")" \
+      --form "${MSG}" ${LINENUM:-16} 62 2 "SSID" 1 1 "${SSID}" 1 7 50 0 " PSK" 2 1 "${PSK}" 2 7 50 0 \
+      2>"${TMP_PATH}/resp"
+    RET=$?
+    case ${RET} in
+    0) # ok-button
+      SSID="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
+      PSK="$(cat "${TMP_PATH}/resp" | sed -n '2p')"
+      if [ -z "${SSID}" -o -z "${PSK}" ]; then
+        DIALOG --title "$(TEXT "Advanced")" \
+          --yesno "$(TEXT "Invalid SSID/PSK, retry?")" 0 0
+        [ $? -eq 0 ] && break
+      fi
+      (
+        rm -f ${PART1_PATH}/wpa_supplicant.conf
+        echo "ctrl_interface=/var/run/wpa_supplicant" >>${PART1_PATH}/wpa_supplicant.conf
+        echo "update_config=1" >>${PART1_PATH}/wpa_supplicant.conf
+        echo "network={" >>${PART1_PATH}/wpa_supplicant.conf
+        echo "        ssid=\"${SSID}\"" >>${PART1_PATH}/wpa_supplicant.conf
+        echo "        psk=\"${PSK}\"" >>${PART1_PATH}/wpa_supplicant.conf
+        echo "}" >>${PART1_PATH}/wpa_supplicant.conf
+
+        for ETH in $(ls /sys/class/net/ 2>/dev/null | grep wlan); do
+          connectwlanif "${ETH}" && sleep 1
+          MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
+          IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
+          if [ -n "${IPR}" ]; then
+            ip addr add ${IPC}/24 dev ${ETH}
+            sleep 1
+          fi
+        done
+      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+        --progressbox "$(TEXT "Setting ...")" 20 100
+      break
+      ;;
+    1) # cancel-button
+      break
+      ;;
+    255) # ESC
+      break
+      ;;
+    esac
+  done
+  return
+}
+
+###############################################################################
+# Show disks information
+function showDisksInfo() {
+  MSG=""
+  NUMPORTS=0
+  [ $(lspci -d ::106 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nATA:\n"
+  for PCI in $(lspci -d ::106 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    MSG+="\Zb${NAME}\Zn\nPorts: "
+    PORTS=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+    for P in ${PORTS}; do
+      if lsscsi -b 2>/dev/null | grep -v - | grep -q "\[${P}:"; then
+        DUMMY="$([ "$(cat /sys/class/scsi_host/host${P}/ahci_port_cmd 2>/dev/null)" = "0" ] && echo 1 || echo 2)"
+        if [ "$(cat /sys/class/scsi_host/host${P}/ahci_port_cmd 2>/dev/null)" = "0" ]; then
+          MSG+="\Z1$(printf "%02d" ${P})\Zn "
+        else
+          MSG+="\Z2$(printf "%02d" ${P})\Zn "
+        fi
+      else
+        MSG+="$(printf "%02d" ${P}) "
+      fi
+      NUMPORTS=$((${NUMPORTS} + 1))
+    done
+    MSG+="\n"
+  done
+  [ $(lspci -d ::104 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nRAID:\n"
+  for PCI in $(lspci -d ::104 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+    PORTNUM=$(lsscsi -b 2>/dev/null | grep -v - | grep "\[${PORT}:" | wc -l)
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  [ $(lspci -d ::107 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nSerial Attached SCSI:\n"
+  for PCI in $(lspci -d ::107 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+    PORTNUM=$(lsscsi -b 2>/dev/null | grep -v - | grep "\[${PORT}:" | wc -l)
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  [ $(lspci -d ::100 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nSCSI:\n"
+  for PCI in $(lspci -d ::100 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORTNUM=$(ls -l /sys/block/* 2>/dev/null | grep "${PCI}" | wc -l)
+    [ ${PORTNUM} -eq 0 ] && continue
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  [ $(ls -l /sys/class/scsi_host 2>/dev/null | grep usb | wc -l) -gt 0 ] && MSG+="\nUSB:\n"
+  for PCI in $(lspci -d ::c03 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
+    PORTNUM=$(lsscsi -b 2>/dev/null | grep -v - | grep "\[${PORT}:" | wc -l)
+    [ ${PORTNUM} -eq 0 ] && continue
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  [ $(ls -l /sys/class/mmc_host 2>/dev/null | grep mmc_host | wc -l) -gt 0 ] && MSG+="\nMMC:\n"
+  for PCI in $(lspci -d ::805 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORTNUM=$(ls -l /sys/block/mmc* 2>/dev/null | grep "${PCI}" | wc -l)
+    [ ${PORTNUM} -eq 0 ] && continue
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  [ $(lspci -d ::108 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nNVME:\n"
+  for PCI in $(lspci -d ::108 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORT=$(ls -l /sys/class/nvme 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/nvme//' | sort -n)
+    PORTNUM=$(lsscsi -b 2>/dev/null | grep -v - | grep "\[N:${PORT}:" | wc -l)
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
+  MSG+="\n"
+  MSG+="$(printf "$(TEXT "\nTotal of ports: %s\n")" "${NUMPORTS}")"
+  MSG+="$(TEXT "\nPorts with color \Z1red\Zn as DUMMY, color \Z2\Zbgreen\Zn has drive connected.")"
+  [ ${NUMPORTS} -eq 0 ] && MSG="\n$(TEXT "No disk found!")"
+  DIALOG --title "$(TEXT "Advanced")" \
+    --msgbox "${MSG}" 0 0
+  return
+}
+
+###############################################################################
+# Format disk
+function formatDisks() {
+  rm -f "${TMP_PATH}/opts"
+  while read KNAME ID; do
+    [ -z "${KNAME}" ] && continue
+    [[ "${KNAME}" = /dev/md* ]] && continue
+    echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
+    [ -z "${ID}" ] && ID="Unknown"
+    echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
+  done <<<$(lsblk -pno KNAME,ID)
+  if [ ! -f "${TMP_PATH}/opts" ]; then
+    DIALOG --title "$(TEXT "Advanced")" \
+      --msgbox "$(TEXT "No disk found!")" 0 0
+    return
+  fi
+  DIALOG --title "$(TEXT "Advanced")" \
+    --checklist "$(TEXT "Advanced")" 0 0 0 --file "${TMP_PATH}/opts" \
+    2>${TMP_PATH}/resp
+  [ $? -ne 0 ] && return
+  RESP=$(<"${TMP_PATH}/resp")
+  [ -z "${RESP}" ] && return
+  DIALOG --title "$(TEXT "Advanced")" \
+    --yesno "$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")" 0 0
+  [ $? -ne 0 ] && return
+  if [ $(ls /dev/md* 2>/dev/null | wc -l) -gt 0 ]; then
+    DIALOG --title "$(TEXT "Advanced")" \
+      --yesno "$(TEXT "Warning:\nThe current hds is in raid, do you still want to format them?")" 0 0
+    [ $? -ne 0 ] && return
+    for I in $(ls /dev/md* 2>/dev/null); do
+      mdadm -S "${I}"
+    done
+  fi
+  (
+    for I in ${RESP}; do
+      if [[ "${I}" = /dev/mmc* ]]; then
+        echo y | mkfs.ext4 -T largefile4 -E nodiscard "${I}"
+      else
+        echo y | mkfs.ext4 -T largefile4 "${I}"
+      fi
+    done
+  ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+    --progressbox "$(TEXT "Formatting ...")" 20 100
+  DIALOG --title "$(TEXT "Advanced")" \
+    --msgbox "$(TEXT "Formatting is complete.")" 0 0
+  return
+}
+
+###############################################################################
+# Try to recovery a QNAP already installed
+function tryRecoveryQNAP() {
+  DIALOG --title "$(TEXT "Advanced")" \
+    --msgbox "$(TEXT "This function has not yet been implemented, so stay tuned!")" 0 0
+  return 0
+}
+
+###############################################################################
+# Clone bootloader disk
+function cloneBootloaderDisk() {
+  rm -f "${TMP_PATH}/opts"
+  while read KNAME ID; do
+    [ -z "${KNAME}" -o -z "${ID}" ] && continue
+    echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
+    echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
+  done <<<$(lsblk -dpno KNAME,ID)
+  if [ ! -f "${TMP_PATH}/opts" ]; then
+    DIALOG --title "$(TEXT "Advanced")" \
+      --msgbox "$(TEXT "No disk found!")" 0 0
+    return
+  fi
+  DIALOG --title "$(TEXT "Advanced")" \
+    --radiolist "$(TEXT "Choose a disk to clone to")" 0 0 0 --file "${TMP_PATH}/opts" \
+    2>${TMP_PATH}/resp
+  [ $? -ne 0 ] && return
+  RESP=$(<"${TMP_PATH}/resp")
+  if [ -z "${RESP}" ]; then
+    DIALOG --title "$(TEXT "Advanced")" \
+      --msgbox "$(TEXT "No disk selected!")" 0 0
+    return
+  else
+    SIZE=$(df -m ${RESP} 2>/dev/null | awk 'NR==2 {print $2}')
+    if [ ${SIZE:-0} -lt 1024 ]; then
+      DIALOG --title "$(TEXT "Advanced")" \
+        --msgbox "$(printf "$(TEXT "Disk %s size is less than 1GB and cannot be cloned!")" "${RESP}")" 0 0
+      return
+    fi
+    MSG=""
+    MSG+="$(printf "$(TEXT "Warning:\nDisk %s will be formatted and written to the bootloader. Please confirm that important data has been backed up. \nDo you want to continue?")" "${RESP}")"
+    DIALOG --title "$(TEXT "Advanced")" \
+      --yesno "${MSG}" 0 0
+    [ $? -ne 0 ] && return
+  fi
+  (
+    rm -rf "${PART8_PATH}/dl"
+    CLEARCACHE=0
+
+    gzip -dc "${WORK_PATH}/grub.img.gz" | dd of="${RESP}" bs=1M conv=fsync status=progress
+    hdparm -z "${RESP}" # reset disk cache
+    fdisk -l "${RESP}"
+    sleep 3
+
+    mkdir -p "${TMP_PATH}/sdX1"
+    mount "$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep -v QTS_BOOT_ | grep QTS_BOOT | awk '{print $1}')" "${TMP_PATH}/sdX1"
+    cp -vRf "${PART1_PATH}/". "${TMP_PATH}/sdX1/"
+    sync
+    umount "${TMP_PATH}/sdX1"
+
+    mkdir -p "${TMP_PATH}/sdX2"
+    mount "$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep QTS_BOOT_PART2 | awk '{print $1}')" "${TMP_PATH}/sdX2"
+    cp -vRf "${PART2_PATH}/". "${TMP_PATH}/sdX2/"
+    sync
+    umount "${TMP_PATH}/sdX2"
+
+    mkdir -p "${TMP_PATH}/sdX3"
+    mount "$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep QTS_BOOT_PART3 | awk '{print $1}')" "${TMP_PATH}/sdX3"
+    cp -vRf "${PART3_PATH}/". "${TMP_PATH}/sdX3/"
+    sync
+    umount "${TMP_PATH}/sdX3"
+    sleep 3
+
+    mkdir -p "${TMP_PATH}/sdX8"
+    mount "$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep QR8_BOOTLOADER | awk '{print $1}')" "${TMP_PATH}/sdX8"
+    cp -vRf "${PART8_PATH}/". "${TMP_PATH}/sdX8/"
+    sync
+    umount "${TMP_PATH}/sdX8"
+    sleep 3
+  ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+    --progressbox "$(TEXT "Cloning ...")" 20 100
+  DIALOG --title "${T}" \
+    --msgbox "$(printf "$(TEXT "Bootloader has been cloned to disk %s, please remove the current bootloader disk!\nReboot?")" "${RESP}")" 0 0
+  rebootTo config
+  return
+}
+
+###############################################################################
+# Set proxy
+# $1 - KEY
+function setProxy() {
+  RET=1
+  PROXY=$(readConfigKey "${1}" "${USER_CONFIG_FILE}")
+  while true; do
+    [ "${1}" = "global_proxy" ] && EG="http://192.168.1.1:7981/" || EG="https://mirror.ghproxy.com/"
+    DIALOG --title "$(TEXT "Advanced")" \
+      --inputbox "$(printf "$(TEXT "Please enter a proxy server url.(e.g., %s)")" "${EG}")" 0 70 "${PROXY}" \
+      2>${TMP_PATH}/resp
+    RET=$?
+    [ ${RET} -ne 0 ] && break
+    PROXY=$(cat ${TMP_PATH}/resp)
+    if [ -z "${PROXY}" ]; then
+      break
+    elif echo "${PROXY}" | grep -Eq "^(https?|socks5)://[^\s/$.?#].[^\s]*$"; then
+      break
+    else
+      DIALOG --title "$(TEXT "Advanced")" \
+        --yesno "$(TEXT "Invalid proxy server url, continue?")" 0 0
+      RET=$?
+      [ ${RET} -eq 0 ] && break
+    fi
+  done
+  [ ${RET} -ne 0 ] && return
+
+  if [ -z "${PROXY}" ]; then
+    deleteConfigKey "${1}" "${USER_CONFIG_FILE}"
+    if [ "${1}" = "global_proxy" ]; then
+      unset http_proxy
+      unset https_proxy
+    fi
+  else
+    writeConfigKey "${1}" "${PROXY}" "${USER_CONFIG_FILE}"
+    if [ "${1}" = "global_proxy" ]; then
+      export http_proxy="${PROXY}"
+      export https_proxy="${PROXY}"
+    fi
+  fi
+  return
 }
 
 ###############################################################################
@@ -803,18 +1233,20 @@ function advancedMenu() {
       fi
       echo "n \"$(TEXT "Reboot on kernel panic:") \Z4${KERNELPANIC}\Zn\"" >>"${TMP_PATH}/menu"
     fi
-    echo "m \"$(TEXT "Set static IP")\"" >>"${TMP_PATH}/menu"
-    echo "y \"$(TEXT "Set wireless account")\"" >>"${TMP_PATH}/menu"
+    echo "0 \"$(TEXT "Custom patch script # Developer")\"" >>"${TMP_PATH}/menu"
     echo "u \"$(TEXT "Edit user config file manually")\"" >>"${TMP_PATH}/menu"
     echo "h \"$(TEXT "Edit grub.cfg file manually")\"" >>"${TMP_PATH}/menu"
-    echo "t \"$(TEXT "Try to recovery a QNAP installed system")\"" >>"${TMP_PATH}/menu"
-    echo "s \"$(TEXT "Show disks information")\"" >>"${TMP_PATH}/menu"
-    echo "f \"$(TEXT "Format disk(s) # Without loader disk")\"" >>"${TMP_PATH}/menu"
-    echo "p \"$(TEXT "Save modifications of '/opt/qr'")\"" >>"${TMP_PATH}/menu"
-    # echo "b \"$(TEXT "Backup bootloader disk # test")\"" >>"${TMP_PATH}/menu"
-    echo "r \"$(TEXT "Clone bootloader disk to another disk")\"" >>"${TMP_PATH}/menu"
-    echo "v \"$(TEXT "Report bugs to the author")\"" >>"${TMP_PATH}/menu"
-    echo "o \"$(TEXT "Install development tools")\"" >>"${TMP_PATH}/menu"
+    if [ ! "LOCALBUILD" = "${LOADER_DISK}" ]; then
+      echo "m \"$(TEXT "Set static IP")\"" >>"${TMP_PATH}/menu"
+      echo "y \"$(TEXT "Set wireless account")\"" >>"${TMP_PATH}/menu"
+      echo "s \"$(TEXT "Show disks information")\"" >>"${TMP_PATH}/menu"
+      echo "f \"$(TEXT "Format disk(s) # Without loader disk")\"" >>"${TMP_PATH}/menu"
+      echo "t \"$(TEXT "Try to recovery a QNAP installed system")\"" >>"${TMP_PATH}/menu"
+      echo "r \"$(TEXT "Clone bootloader disk to another disk")\"" >>"${TMP_PATH}/menu"
+      echo "v \"$(TEXT "Report bugs to the author")\"" >>"${TMP_PATH}/menu"
+      echo "o \"$(TEXT "Install development tools")\"" >>"${TMP_PATH}/menu"
+      echo "p \"$(TEXT "Save modifications of '/opt/qr'")\"" >>"${TMP_PATH}/menu"
+    fi
     echo "g \"$(TEXT "Show QR logo:") \Z4${QNAPLOGO}\Zn\"" >>"${TMP_PATH}/menu"
     echo "1 \"$(TEXT "Set global proxy")\"" >>"${TMP_PATH}/menu"
     echo "2 \"$(TEXT "Set github proxy")\"" >>"${TMP_PATH}/menu"
@@ -875,103 +1307,15 @@ function advancedMenu() {
       writeConfigKey "kernelpanic" "${KERNELPANIC}" "${USER_CONFIG_FILE}"
       NEXT="n"
       ;;
-    m)
-      MSG="$(TEXT "Temporary IP: (UI will not refresh)")"
-      ITEMS=""
-      IDX=0
-      ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo)
-      for ETH in ${ETHX}; do
-        [ ${IDX} -gt 7 ] && break # Currently, only up to 8 are supported.  (<==> boot.sh L96, <==> lkm: MAX_NET_IFACES)
-        IDX=$((${IDX} + 1))
-        MACR="$(cat /sys/class/net/${ETH}/address | sed 's/://g')"
-        IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-        ITEMS+="${ETH}(${MACR}) ${IDX} 1 ${IPR:-\"\"} ${IDX} 22 20 16 "
-      done
-      echo ${ITEMS} >"${TMP_PATH}/opts"
-      DIALOG --title "$(TEXT "Advanced")" \
-        --form "${MSG}" 10 44 ${IDX} --file "${TMP_PATH}/opts" \
-        2>"${TMP_PATH}/resp"
-      [ $? -ne 0 ] && continue
-      (
-        IDX=1
-        for ETH in ${ETHX}; do
-          MACR="$(cat /sys/class/net/${ETH}/address | sed 's/://g')"
-          IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-          IPC="$(cat "${TMP_PATH}/resp" | sed -n "${IDX}p")"
-          if [ -n "${IPC}" -a "${IPR}" != "${IPC}" ]; then
-            if ! echo "${IPC}" | grep -q "/"; then
-              IPC="${IPC}/24"
-            fi
-            ip addr add ${IPC} dev ${ETH}
-            writeConfigKey "network.${MACR}" "${IPC}" "${USER_CONFIG_FILE}"
-            sleep 1
-          elif [ -z "${IPC}" ]; then
-            deleteConfigKey "network.${MACR}" "${USER_CONFIG_FILE}"
-          fi
-          IDX=$((${IDX} + 1))
-        done
-        sleep 1
-        IP="$(getIP)"
-      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-        --progressbox "$(TEXT "Setting IP ...")" 20 100
-      NEXT="e"
-      ;;
-    y)
-      DIALOG --title "$(TEXT "Advanced")" \
-        --infobox "$(TEXT "Scanning ...")" 0 0
-      ITEM=$(iw wlan0 scan | grep SSID: | awk '{print $2}')
-      MSG=""
-      MSG+="$(TEXT "Scanned SSIDs:\n")"
-      for I in $(iw wlan0 scan | grep SSID: | awk '{print $2}'); do MSG+="${I}\n"; done
-      LINENUM=$(($(echo -e "${MSG}" | wc -l) + 8))
-      while true; do
-        SSID=$(cat ${PART1_PATH}/wpa_supplicant.conf 2>/dev/null | grep -i SSID | cut -d'=' -f2)
-        PSK=$(cat ${PART1_PATH}/wpa_supplicant.conf 2>/dev/null | grep -i PSK | cut -d'=' -f2)
-        SSID="${SSID//\"/}"
-        PSK="${PSK//\"/}"
-        DIALOG --title "$(TEXT "Advanced")" \
-          --form "${MSG}" ${LINENUM:-16} 62 2 "SSID" 1 1 "${SSID}" 1 7 50 0 " PSK" 2 1 "${PSK}" 2 7 50 0 \
-          2>"${TMP_PATH}/resp"
-        RET=$?
-        case ${RET} in
-        0) # ok-button
-          SSID="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
-          PSK="$(cat "${TMP_PATH}/resp" | sed -n '2p')"
-          if [ -z "${SSID}" -o -z "${PSK}" ]; then
-            DIALOG --title "$(TEXT "Advanced")" \
-              --yesno "$(TEXT "Invalid SSID/PSK, retry?")" 0 0
-            [ $? -eq 0 ] && break
-          fi
-          (
-            rm -f ${PART1_PATH}/wpa_supplicant.conf
-            echo "ctrl_interface=/var/run/wpa_supplicant" >>${PART1_PATH}/wpa_supplicant.conf
-            echo "update_config=1" >>${PART1_PATH}/wpa_supplicant.conf
-            echo "network={" >>${PART1_PATH}/wpa_supplicant.conf
-            echo "        ssid=\"${SSID}\"" >>${PART1_PATH}/wpa_supplicant.conf
-            echo "        psk=\"${PSK}\"" >>${PART1_PATH}/wpa_supplicant.conf
-            echo "}" >>${PART1_PATH}/wpa_supplicant.conf
 
-            for ETH in $(ls /sys/class/net/ 2>/dev/null | grep wlan); do
-              connectwlanif "${ETH}" && sleep 1
-              MACR="$(cat /sys/class/net/${ETH}/address | sed 's/://g')"
-              IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-              if [ -n "${IPR}" ]; then
-                ip addr add ${IPC}/24 dev ${ETH}
-                sleep 1
-              fi
-            done
-          ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-            --progressbox "$(TEXT "Setting ...")" 20 100
-          break
-          ;;
-        1) # cancel-button
-          break
-          ;;
-        255) # ESC
-          break
-          ;;
-        esac
-      done
+    0)
+      MSG=""
+      MSG+="$(TEXT "This option is only informative.\n\n")"
+      MSG+="$(TEXT "This program reserves an interface for ramdisk custom patch scripts.\n")"
+      MSG+="$(TEXT "Call timing: called before ramdisk packaging.\n")"
+      MSG+="$(TEXT "Location: /mnt/p3/scripts/*.sh\n")"
+      DIALOG --title "$(TEXT "Advanced")" \
+        --msgbox "${MSG}" 0 0
       NEXT="e"
       ;;
     u)
@@ -982,229 +1326,29 @@ function advancedMenu() {
       editGrubCfg
       NEXT="e"
       ;;
+    m)
+      setStaticIP
+      NEXT="e"
+      ;;
+    y)
+      setWirelessAccount
+      NEXT="e"
+      ;;
+    s)
+      showDisksInfo
+      NEXT="e"
+      ;;
+    f)
+      formatDisks
+      NEXT="e"
+      ;;
     t)
       tryRecoveryQNAP
       NEXT="e"
       ;;
-    s)
-      MSG=""
-      NUMPORTS=0
-      [ $(lspci -d ::106 | wc -l) -gt 0 ] && MSG+="\nATA:\n"
-      for PCI in $(lspci -d ::106 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        MSG+="\Zb${NAME}\Zn\nPorts: "
-        PORTS=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
-        for P in ${PORTS}; do
-          if lsscsi -b | grep -v - | grep -q "\[${P}:"; then
-            DUMMY="$([ "$(cat /sys/class/scsi_host/host${P}/ahci_port_cmd)" = "0" ] && echo 1 || echo 2)"
-            if [ "$(cat /sys/class/scsi_host/host${P}/ahci_port_cmd)" = "0" ]; then
-              MSG+="\Z1$(printf "%02d" ${P})\Zn "
-            else
-              MSG+="\Z2$(printf "%02d" ${P})\Zn "
-            fi
-          else
-            MSG+="$(printf "%02d" ${P}) "
-          fi
-          NUMPORTS=$((${NUMPORTS} + 1))
-        done
-        MSG+="\n"
-      done
-      [ $(lspci -d ::104 | wc -l) -gt 0 ] && MSG+="\nRAID:\n"
-      for PCI in $(lspci -d ::104 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
-        PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      [ $(lspci -d ::107 | wc -l) -gt 0 ] && MSG+="\nSerial Attached SCSI:\n"
-      for PCI in $(lspci -d ::107 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
-        PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      [ $(lspci -d ::100 | wc -l) -gt 0 ] && MSG+="\nSCSI:\n"
-      for PCI in $(lspci -d ::100 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORTNUM=$(ls -l /sys/block/* 2>/dev/null | grep "${PCI}" | wc -l)
-        [ ${PORTNUM} -eq 0 ] && continue
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      [ $(ls -l /sys/class/scsi_host 2>/dev/null | grep usb | wc -l) -gt 0 ] && MSG+="\nUSB:\n"
-      for PCI in $(lspci -d ::c03 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/host//' | sort -n)
-        PORTNUM=$(lsscsi -b | grep -v - | grep "\[${PORT}:" | wc -l)
-        [ ${PORTNUM} -eq 0 ] && continue
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      [ $(ls -l /sys/class/mmc_host 2>/dev/null | grep mmc_host | wc -l) -gt 0 ] && MSG+="\nMMC:\n"
-      for PCI in $(lspci -d ::805 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORTNUM=$(ls -l /sys/block/mmc* 2>/dev/null | grep "${PCI}" | wc -l)
-        [ ${PORTNUM} -eq 0 ] && continue
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      [ $(lspci -d ::108 | wc -l) -gt 0 ] && MSG+="\nNVME:\n"
-      for PCI in $(lspci -d ::108 | awk '{print $1}'); do
-        NAME=$(lspci -s "${PCI}" | sed "s/\ .*://")
-        PORT=$(ls -l /sys/class/nvme 2>/dev/null | grep "${PCI}" | awk -F'/' '{print $NF}' | sed 's/nvme//' | sort -n)
-        PORTNUM=$(lsscsi -b | grep -v - | grep "\[N:${PORT}:" | wc -l)
-        MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
-        NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
-      done
-      MSG+="\n"
-      MSG+="$(printf "$(TEXT "\nTotal of ports: %s\n")" "${NUMPORTS}")"
-      MSG+="$(TEXT "\nPorts with color \Z1red\Zn as DUMMY, color \Z2\Zbgreen\Zn has drive connected.")"
-      DIALOG --title "$(TEXT "Advanced")" \
-        --msgbox "${MSG}" 0 0
-      ;;
-    f)
-      rm -f "${TMP_PATH}/opts"
-      while read KNAME ID; do
-        [ -z "${KNAME}" ] && continue
-        [[ "${KNAME}" = /dev/md* ]] && continue
-        [ -z "${ID}" ] && ID="Unknown"
-        echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
-        echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-      done < <(lsblk -pno KNAME,ID)
-      if [ ! -f "${TMP_PATH}/opts" ]; then
-        DIALOG --title "$(TEXT "Advanced")" \
-          --msgbox "$(TEXT "No disk found!")" 0 0
-        return
-      fi
-      DIALOG --title "$(TEXT "Advanced")" \
-        --checklist "$(TEXT "Advanced")" 0 0 0 --file "${TMP_PATH}/opts" \
-        2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
-      RESP=$(<"${TMP_PATH}/resp")
-      [ -z "${RESP}" ] && return
-      DIALOG --title "$(TEXT "Advanced")" \
-        --yesno "$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")" 0 0
-      [ $? -ne 0 ] && return
-      if [ $(ls /dev/md* 2>/dev/null | wc -l) -gt 0 ]; then
-        DIALOG --title "$(TEXT "Advanced")" \
-          --yesno "$(TEXT "Warning:\nThe current hds is in raid, do you still want to format them?")" 0 0
-        [ $? -ne 0 ] && return
-        for I in $(ls /dev/md* 2>/dev/null); do
-          mdadm -S "${I}"
-        done
-      fi
-      (
-        for I in ${RESP}; do
-          if [[ "${I}" = /dev/mmc* ]]; then
-            echo y | mkdosfs -F32 "${I}"
-          else
-            echo y | mkfs.ext4 -T largefile4 "${I}"
-          fi
-        done
-      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-        --progressbox "$(TEXT "Formatting ...")" 20 100
-      DIALOG --title "$(TEXT "Advanced")" \
-        --msgbox "$(TEXT "Formatting is complete.")" 0 0
-      ;;
-    p)
-      DIALOG --title "$(TEXT "Advanced")" \
-        --yesno "$(TEXT "Warning:\nDo not terminate midway, otherwise it may cause damage to the QR. Do you want to continue?")" 0 0
-      [ $? -ne 0 ] && return
-      DIALOG --title "$(TEXT "Advanced")" \
-        --infobox "$(TEXT "Saving ...\n(It usually takes 5-10 minutes, please be patient and wait.)")" 0 0
-      RDXZ_PATH="${TMP_PATH}/rdxz_tmp"
-      mkdir -p "${RDXZ_PATH}"
-      (
-        cd "${RDXZ_PATH}"
-        xz -dc <"${QR_RAMDISK_FILE}" | cpio -idm
-      ) >/dev/null 2>&1 || true
-      rm -rf "${RDXZ_PATH}/opt/qr"
-      cp -Rf "/opt" "${RDXZ_PATH}/"
-      (
-        cd "${RDXZ_PATH}"
-        find . 2>/dev/null | cpio -o -H newc -R root:root | xz --check=crc32 >"${QR_RAMDISK_FILE}"
-      ) || true
-      rm -rf "${RDXZ_PATH}"
-      DIALOG --title "$(TEXT "Advanced")" \
-        --msgbox ""$(TEXT "Save is complete.")"" 0 0
-      ;;
-    # b)
-    #   ;;
     r)
-      rm -f "${TMP_PATH}/opts"
-      while read KNAME ID; do
-        [ -z "${KNAME}" -o -z "${ID}" ] && continue
-        echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
-        echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-      done < <(lsblk -dpno KNAME,ID)
-      if [ ! -f "${TMP_PATH}/opts" ]; then
-        DIALOG --title "$(TEXT "Advanced")" \
-          --msgbox "$(TEXT "No disk found!")" 0 0
-        return
-      fi
-      DIALOG --title "$(TEXT "Advanced")" \
-        --radiolist "$(TEXT "Choose a disk to clone to")" 0 0 0 --file "${TMP_PATH}/opts" \
-        2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
-      RESP=$(<"${TMP_PATH}/resp")
-      if [ -z "${RESP}" ]; then
-        DIALOG --title "$(TEXT "Advanced")" \
-          --msgbox "$(TEXT "No disk selected!")" 0 0
-        return
-      else
-        SIZE=$(df -m ${RESP} | awk 'NR==2{print $2}')
-        if [ ${SIZE:-0} -lt 1024 ]; then
-          DIALOG --title "$(TEXT "Advanced")" \
-            --msgbox "$(TEXT "Disk %s size is less than 1GB and cannot be cloned!")" 0 0
-          return
-        fi
-        MSG=""
-        MSG+="$(printf "$(TEXT "Warning:\nDisk %s will be formatted and written to the bootloader. Please confirm that important data has been backed up. \nDo you want to continue?")" "${RESP}")"
-        DIALOG --title "$(TEXT "Advanced")" \
-          --yesno "${MSG}" 0 0
-        [ $? -ne 0 ] && return
-      fi
-      (
-        rm -rf "${PART8_PATH}/dl"
-        CLEARCACHE=0
-
-        gzip -dc "${WORK_PATH}/grub.img.gz" | dd of="${RESP}" bs=1M conv=fsync status=progress
-        hdparm -z "${RESP}" # reset disk cache
-        fdisk -l "${RESP}"
-        sleep 3
-
-        mkdir -p "${TMP_PATH}/sdX1"
-        mount "$(lsblk "${RESP}" -pno KNAME,LABEL | grep -v QTS_BOOT_ | grep QTS_BOOT | awk '{print $1}')" "${TMP_PATH}/sdX1"
-        cp -vRf "${PART1_PATH}/". "${TMP_PATH}/sdX1/"
-        sync
-        umount "${TMP_PATH}/sdX1"
-
-        mkdir -p "${TMP_PATH}/sdX2"
-        mount "$(lsblk "${RESP}" -pno KNAME,LABEL | grep QTS_BOOT_PART2 | awk '{print $1}')" "${TMP_PATH}/sdX2"
-        cp -vRf "${PART2_PATH}/". "${TMP_PATH}/sdX2/"
-        sync
-        umount "${TMP_PATH}/sdX2"
-
-        mkdir -p "${TMP_PATH}/sdX3"
-        mount "$(lsblk "${RESP}" -pno KNAME,LABEL | grep QTS_BOOT_PART3 | awk '{print $1}')" "${TMP_PATH}/sdX3"
-        cp -vRf "${PART3_PATH}/". "${TMP_PATH}/sdX3/"
-        sync
-        umount "${TMP_PATH}/sdX3"
-        sleep 3
-
-        mkdir -p "${TMP_PATH}/sdX8"
-        mount "$(lsblk "${RESP}" -pno KNAME,LABEL | grep QR8_BOOTLOADER | awk '{print $1}')" "${TMP_PATH}/sdX8"
-        cp -vRf "${PART8_PATH}/". "${TMP_PATH}/sdX8/"
-        sync
-        umount "${TMP_PATH}/sdX8"
-        sleep 3
-      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-        --progressbox "$(TEXT "Cloning ...")" 20 100
-      DIALOG --title "${T}" \
-        --msgbox "$(printf "$(TEXT "Bootloader has been cloned to disk %s, please remove the current bootloader disk!\nReboot?")" "${RESP}")" 0 0
-      rebootTo config
+      cloneBootloaderDisk
+      NEXT="e"
       ;;
     v)
       if [ -d "${PART1_PATH}/logs" ]; then
@@ -1230,6 +1374,7 @@ function advancedMenu() {
         DIALOG --title "$(TEXT "Advanced")" \
           --msgbox "${MSG}" 0 0
       fi
+      NEXT="e"
       ;;
     o)
       DIALOG --title "$(TEXT "Advanced")" \
@@ -1243,131 +1388,55 @@ function advancedMenu() {
         --progressbox "$(TEXT "opkg installing ...")" 20 100
       DIALOG --title "$(TEXT "Advanced")" \
         --msgbox "$(TEXT "opkg install is complete. Please reconnect to ssh/web, or execute 'source ~/.bashrc'")" 0 0
+      NEXT="e"
+      ;;
+    p)
+      DIALOG --title "$(TEXT "Advanced")" \
+        --yesno "$(TEXT "Warning:\nDo not terminate midway, otherwise it may cause damage to the QR. Do you want to continue?")" 0 0
+      [ $? -ne 0 ] && return
+      DIALOG --title "$(TEXT "Advanced")" \
+        --infobox "$(TEXT "Saving ...\n(It usually takes 5-10 minutes, please be patient and wait.)")" 0 0
+      RDXZ_PATH="${TMP_PATH}/rdxz_tmp"
+      rm -rf "${RDXZ_PATH}"
+      mkdir -p "${RDXZ_PATH}"
+      (
+        cd "${RDXZ_PATH}"
+        xz -dc <"${QR_RAMDISK_FILE}" | cpio -idm
+      ) >/dev/null 2>&1 || true
+      rm -rf "${RDXZ_PATH}/opt/qr"
+      cp -Rf "$(dirname ${WORK_PATH})" "${RDXZ_PATH}/"
+      (
+        cd "${RDXZ_PATH}"
+        find . 2>/dev/null | cpio -o -H newc -R root:root | xz --check=crc32 >"${QR_RAMDISK_FILE}"
+      ) || true
+      rm -rf "${RDXZ_PATH}"
+      DIALOG --title "$(TEXT "Advanced")" \
+        --msgbox ""$(TEXT "Save is complete.")"" 0 0
+      NEXT="e"
       ;;
     g)
       [ "${QNAPLOGO}" = "true" ] && QNAPLOGO='false' || QNAPLOGO='true'
       writeConfigKey "qnaplogo" "${QNAPLOGO}" "${USER_CONFIG_FILE}"
-      NEXT="e"
+      NEXT="g"
       ;;
     1)
-      RET=1
-      PROXY=$(readConfigKey "global_proxy" "${USER_CONFIG_FILE}")
-      while true; do
-        DIALOG --title "$(TEXT "Advanced")" \
-          --inputbox "$(TEXT "Please enter a proxy server url.(e.g., http://192.168.1.1:7981/)")" 0 70 "${PROXY}" \
-          2>${TMP_PATH}/resp
-        RET=$?
-        [ ${RET} -ne 0 ] && break
-        PROXY=$(cat ${TMP_PATH}/resp)
-        if [ -z "${PROXY}" ]; then
-          break
-        elif echo "${PROXY}" | grep -Eq "^(https?|socks5)://[^\s/$.?#].[^\s]*$"; then
-          break
-        else
-          DIALOG --title "$(TEXT "Advanced")" \
-            --yesno "$(TEXT "Invalid proxy server url, continue?")" 0 0
-          RET=$?
-          [ ${RET} -eq 0 ] && break
-        fi
-      done
-      [ ${RET} -ne 0 ] && return
-
-      if [ -z "${PROXY}" ]; then
-        deleteConfigKey "global_proxy" "${USER_CONFIG_FILE}"
-        unset http_proxy
-        unset https_proxy
-      else
-        writeConfigKey "global_proxy" "${PROXY}" "${USER_CONFIG_FILE}"
-        export http_proxy="${PROXY}"
-        export https_proxy="${PROXY}"
-      fi
+      setProxy "global_proxy"
+      NEXT="e"
       ;;
     2)
-      RET=1
-      PROXY=$(readConfigKey "github_proxy" "${USER_CONFIG_FILE}")
-      while true; do
-        DIALOG --title "$(TEXT "Advanced")" \
-          --inputbox "$(TEXT "Please enter a proxy server url.(e.g., https://mirror.ghproxy.com/)")" 0 70 "${PROXY}" \
-          2>${TMP_PATH}/resp
-        RET=$?
-        [ ${RET} -ne 0 ] && break
-        PROXY=$(cat ${TMP_PATH}/resp)
-        if [ -z "${PROXY}" ]; then
-          break
-        elif echo "${PROXY}" | grep -Eq "^(https?|socks5)://[^\s/$.?#].[^\s]*$"; then
-          break
-        else
-          DIALOG --title "$(TEXT "Advanced")" \
-            --yesno "$(TEXT "Invalid proxy server url, continue?")" 0 0
-          RET=$?
-          [ ${RET} -eq 0 ] && break
-        fi
-      done
-      [ ${RET} -ne 0 ] && return
-      if [ -z "${PROXY}" ]; then
-        deleteConfigKey "github_proxy" "${USER_CONFIG_FILE}"
-      else
-        writeConfigKey "github_proxy" "${PROXY}" "${USER_CONFIG_FILE}"
-      fi
+      setProxy "github_proxy"
+      NEXT="e"
       ;;
     !)
       MSG=""
-      MSG+="$(TEXT "It is expected that all restrictions on QNAP will be lifted,\n")"
-      MSG+="$(TEXT "But since upgrading is not supported, I don not want to implement it for the time being.\n")"
+      MSG+="菩提本无树, 明镜亦非台.\n"
+      MSG+="本来无一物, 何处惹尘埃.\n"
       DIALOG --title "$(TEXT "Advanced")" \
         --msgbox "${MSG}" 0 0
+      NEXT="e"
       ;;
     e) break ;;
     esac
-  done
-}
-
-###############################################################################
-# Try to recovery a QNAP already installed
-function tryRecoveryQNAP() {
-  return
-}
-
-###############################################################################
-# Permits user edit the user config
-function editUserConfig() {
-  while true; do
-    DIALOG --title "$(TEXT "Edit with caution")" \
-      --editbox "${USER_CONFIG_FILE}" 0 0 2>"${TMP_PATH}/userconfig"
-    [ $? -ne 0 ] && return
-    mv -f "${TMP_PATH}/userconfig" "${USER_CONFIG_FILE}"
-    dos2unix "${USER_CONFIG_FILE}"
-    ERRORS=$(yq eval "${USER_CONFIG_FILE}" 2>&1)
-    [ $? -eq 0 ] && break
-    DIALOG --title "$(TEXT "Edit with caution")" \
-      --msgbox "${ERRORS}" 0 0
-  done
-  OLDMODEL=${MODEL}
-  OLDPRODUCTVER=${PRODUCTVER}
-  OLDBUILDNUM=${BUILDNUM}
-  MODEL="$(readConfigKey "model" "${USER_CONFIG_FILE}")"
-  PRODUCTVER="$(readConfigKey "productver" "${USER_CONFIG_FILE}")"
-  BUILDNUM="$(readConfigKey "buildnum" "${USER_CONFIG_FILE}")"
-  SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
-
-  if [ "${MODEL}" != "${OLDMODEL}" -o "${PRODUCTVER}" != "${OLDPRODUCTVER}" -o "${BUILDNUM}" != "${OLDBUILDNUM}" ]; then
-    # Remove old files
-    rm -f "${MOD_ZIMAGE_FILE}"
-    rm -f "${MOD_INITRD_FILE}"
-  fi
-  touch ${PART1_PATH}/.build
-}
-
-###############################################################################
-# Permits user edit the grub.cfg
-function editGrubCfg() {
-  while true; do
-    DIALOG --title "$(TEXT "Edit with caution")" \
-      --editbox "${GRUB_PATH}/grub.cfg" 0 0 2>"${TMP_PATH}/usergrub.cfg"
-    [ $? -ne 0 ] && return
-    mv -f "${TMP_PATH}/usergrub.cfg" "${GRUB_PATH}/grub.cfg"
-    dos2unix "${GRUB_PATH}/grub.cfg"
-    break
   done
 }
 
@@ -1387,9 +1456,9 @@ function boot() {
 function languageMenu() {
   rm -f "${TMP_PATH}/menu"
   while read L; do
-    A="$(echo "$(strings "${WORK_PATH}/lang/${L}.mo" 2>/dev/null | grep "Last-Translator" | sed "s/Last-Translator://")")"
+    A="$(echo "$(strings "${WORK_PATH}/lang/${L}/LC_MESSAGES/qr.mo" 2>/dev/null | grep "Last-Translator" | sed "s/Last-Translator://")")"
     echo "${L} \"${A:-"anonymous"}\"" >>"${TMP_PATH}/menu"
-  done < <(ls ${WORK_PATH}/lang/*.mo 2>/dev/null | sort | sed -r 's/.*\/(.*)\.mo$/\1/')
+  done <<<$(ls ${WORK_PATH}/lang/*/LC_MESSAGES/qr.mo 2>/dev/null | sort | sed -r 's/.*\/lang\/(.*)\/LC_MESSAGES\/qr\.mo$/\1/')
 
   DIALOG \
     --default-item "${LAYOUT}" --menu "$(TEXT "Choose a language")" 0 0 0 --file "${TMP_PATH}/menu" \
@@ -1414,7 +1483,7 @@ function keymapMenu() {
   OPTIONS=""
   while read KM; do
     OPTIONS+="${KM::-7} "
-  done < <(
+  done <<<$(
     cd /usr/share/keymaps/i386/${LAYOUT}
     ls *.map.gz 2>/dev/null
   )
@@ -1439,130 +1508,248 @@ function downloadExts() {
   PROXY="$(readConfigKey "github_proxy" "${USER_CONFIG_FILE}")"
   [ -n "${PROXY}" ] && [[ "${PROXY: -1}" != "/" ]] && PROXY="${PROXY}/"
   T="$(printf "$(TEXT "Update %s")" "${1}")"
-
-  DIALOG --title "${T}" \
-    --infobox "$(TEXT "Checking last version ...")" 0 0
-  if [ "${PRERELEASE}" = "true" ]; then
-    TAG="$(curl -skL "${PROXY}${3}/tags" | grep /refs/tags/.*\.zip | head -1 | sed -r 's/.*\/refs\/tags\/(.*)\.zip.*$/\1/')"
+  MSG="$(TEXT "Checking last version ...")"
+  if [ "${5}" = "-1" ]; then
+    echo "${T} - ${MSG}"
   else
-    LATESTURL="$(curl -skL -w %{url_effective} -o /dev/null "${PROXY}${3}/releases/latest")"
+    DIALOG --title "${T}" \
+      --infobox "${MSG}" 0 0
+  fi
+  TAG=""
+  if [ "${PRERELEASE}" = "true" ]; then
+    TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | grep /refs/tags/.*\.zip | head -1 | sed -r 's/.*\/refs\/tags\/(.*)\.zip.*$/\1/')"
+  else
+    LATESTURL="$(curl -skL --connect-timeout 10 -w %{url_effective} -o /dev/null "${PROXY}${3}/releases/latest")"
     TAG="${LATESTURL##*/}"
   fi
   [ "${TAG:0:1}" = "v" ] && TAG="${TAG:1}"
   if [ -z "${TAG}" -o "${TAG}" = "latest" ]; then
-    if [ ! "${5}" = "0" ]; then
+    MSG="$(printf "$(TEXT "Error checking new version.\nError: TAG is %s")" "${TAG}")"
+    if [ "${5}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    elif [ "${5}" = "0" ]; then
       DIALOG --title "${T}" \
-        --infobox "$(printf "$(TEXT "Error checking new version.\nError: TAG is %s")" "${TAG}")" 0 0
+        --msgbox "${MSG}" 0 0
     else
       DIALOG --title "${T}" \
-        --msgbox "$(printf "$(TEXT "Error checking new version.\nError: TAG is %s")" "${TAG}")" 0 0
+        --infobox "${MSG}" 0 0
     fi
     return 1
   fi
   if [ "${2}" = "${TAG}" ]; then
-    if [ ! "${5}" = "0" ]; then
+    MSG="$(TEXT "No new version.")"
+    if [ "${5}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    elif [ "${5}" = "0" ]; then
+      MSG+="$(printf "$(TEXT "Actual version is %s\nForce update?")" "${2}")"
       DIALOG --title "${T}" \
-        --infobox "$(TEXT "No new version.")" 0 0
-      return 1
+        --yesno "${MSG}" 0 0
+      [ $? -ne 0 ] && return 1
     else
       DIALOG --title "${T}" \
-        --yesno "$(printf "$(TEXT "No new version. Actual version is %s\nForce update?")" "${2}")" 0 0
-      [ $? -ne 0 ] && return 1
+        --infobox "${MSG}" 0 0
+      return 1
     fi
   fi
-  (
-    rm -f "${TMP_PATH}/${4}.zip"
-    STATUS=$(curl -kL -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}.zip" -o "${TMP_PATH}/${4}.zip")
-    RET=$?
-  ) 2>&1 | DIALOG --title "${T}" \
-    --progressbox "$(TEXT "Downloading ...")" 20 100
-  if [ ${RET} -ne 0 -o ${STATUS} -ne 200 ]; then
-    if [ ! "${5}" = "0" ]; then
+  if [ "${5}" = "-1" ]; then
+    (
+      rm -f ${TMP_PATH}/${4}*.zip
+      STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
+      RET=$?
+    ) 2>&1
+  else
+    (
+      rm -f ${TMP_PATH}/${4}*.zip
+      STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
+      RET=$?
+    ) 2>&1 | DIALOG --title "${T}" \
+      --progressbox "$(TEXT "Downloading ...")" 20 100
+  fi
+  if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
+    MSG="$(printf "$(TEXT "Error downloading new version.\nError: %d:%d")" "${RET}" "${STATUS}")"
+    if [ "${5}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    elif [ "${5}" = "0" ]; then
       DIALOG --title "${T}" \
-        --infobox "$(printf "$(TEXT "Error downloading new version.\nError: %d:%d")" "${RET}" "${STATUS}")" 0 0
+        --msgbox "${MSG}" 0 0
     else
       DIALOG --title "${T}" \
-        --msgbox "$(printf "$(TEXT "Error downloading new version.\nError: %d:%d")" "${RET}" "${STATUS}")" 0 0
+        --infobox "${MSG}" 0 0
     fi
     return 1
   fi
   return 0
 }
 
-# 1 - ext name
+# 1 - update file
+# 2 - silent
 function updateQR() {
-  T="$(printf "$(TEXT "Update %s")" "${1}")"
-  DIALOG --title "${T}" \
-    --infobox "$(TEXT "Extracting last version")" 0 0
-  unzip -oq "${TMP_PATH}/update.zip" -d "${TMP_PATH}/"
-  if [ $? -ne 0 ]; then
+  T="$(printf "$(TEXT "Update %s")" "$(TEXT "QR")")"
+  MSG="$(TEXT "Extracting update file ...")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  else
     DIALOG --title "${T}" \
-      --msgbox "$(TEXT "Error extracting update file")" 0 0
+      --infobox "${MSG}" 0 0
+  fi
+  rm -rf "${TMP_PATH}/update"
+  mkdir -p "${TMP_PATH}/update"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  if [ $? -ne 0 ]; then
+    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    if [ "${2}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    else
+      DIALOG --title "${T}" \
+        --msgbox "${MSG}" 0 0
+    fi
     return 1
   fi
   # Check checksums
-  (cd /tmp && sha256sum --status -c sha256sum)
+  (cd "${TMP_PATH}/update" && sha256sum --status -c sha256sum)
   if [ $? -ne 0 ]; then
-    DIALOG --title "${T}" \
-      --msgbox "$(TEXT "Checksum do not match!")" 0 0
+    MSG="$(TEXT "Checksum do not match!")"
+    if [ "${2}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    else
+      DIALOG --title "${T}" \
+        --msgbox "${MSG}" 0 0
+    fi
     return 1
   fi
   # Check conditions
-  if [ -f "${TMP_PATH}/update-check.sh" ]; then
-    chmod +x "${TMP_PATH}/update-check.sh"
-    ${TMP_PATH}/update-check.sh
+  if [ -f "${TMP_PATH}/update/update-check.sh" ]; then
+    chmod +x "${TMP_PATH}/update/update-check.sh"
+    ${TMP_PATH}/update/update-check.sh
     if [ $? -ne 0 ]; then
-      DIALOG --title "${T}" \
-        --msgbox "$(TEXT "The current version does not support upgrading to the latest update.zip. Please remake the bootloader disk!")" 0 0
+      MSG="$(TEXT "The current version does not support upgrading to the latest update.zip. Please remake the bootloader disk!")"
+      if [ "${2}" = "-1" ]; then
+        echo "${T} - ${MSG}"
+      else
+        DIALOG --title "${T}" \
+          --msgbox "${MSG}" 0 0
+      fi
       return 1
     fi
   fi
-  DIALOG --title "${T}" \
-    --infobox "$(TEXT "Installing new files ...")" 0 0
+  MSG="$(TEXT "Installing new files ...")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  else
+    DIALOG --title "${T}" \
+      --infobox "${MSG}" 0 0
+  fi
   # Process update-list.yml
   while read F; do
     [ -f "${F}" ] && rm -f "${F}"
     [ -d "${F}" ] && rm -Rf "${F}"
-  done < <(readConfigArray "remove" "${TMP_PATH}/update-list.yml")
+  done <<<$(readConfigArray "remove" "${TMP_PATH}/update/update-list.yml")
   while IFS=': ' read KEY VALUE; do
     if [ "${KEY: -1}" = "/" ]; then
       rm -Rf "${VALUE}"
       mkdir -p "${VALUE}"
-      tar -zxf "${TMP_PATH}/$(basename "${KEY}").tgz" -C "${VALUE}"
+      tar -zxf "${TMP_PATH}/update/$(basename "${KEY}").tgz" -C "${VALUE}"
+      if [ "$(realpath "${VALUE}")" = "$(realpath "${MODULES_PATH}")" ]; then
+        if [ -n "${MODEL}" -a -n "${PRODUCTVER}" ]; then
+          PLATFORM="$(readModelKey "${MODEL}" "platform")"
+          KVER="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kver")"
+          KPRE="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kpre")"
+          if [ -n "${PLATFORM}" -a -n "${KVER}" ]; then
+            writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
+            while read ID DESC; do
+              writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
+            done <<<$(getAllModules "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")
+          fi
+        fi
+      fi
     else
       mkdir -p "$(dirname "${VALUE}")"
-      mv -f "${TMP_PATH}/$(basename "${KEY}")" "${VALUE}"
+      mv -f "${TMP_PATH}/update/$(basename "${KEY}")" "${VALUE}"
     fi
-  done < <(readConfigMap "replace" "${TMP_PATH}/update-list.yml")
-  DIALOG --title "${T}" \
-    --msgbox "$(printf "$(TEXT "QR updated with success to %s!\nReboot?")" "${TAG}")" 0 0
-  rebootTo config
+  done <<<$(readConfigMap "replace" "${TMP_PATH}/update/update-list.yml")
+  touch ${PART1_PATH}/.build
+  MSG="$(printf "$(TEXT "%s updated with success!")" "$(TEXT "QR")")\n$(TEXT "Reboot?")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  else
+    DIALOG --title "${T}" \
+      --msgbox "${MSG}" 0 0
+    rebootTo config
+  fi
 }
 
-# 1 - ext name
+# 1 - update file
 # 2 - silent
-function updateExts() {
-  T="$(printf "$(TEXT "Update %s")" "${1}")"
-  DIALOG --title "${T}" \
-    --infobox "$(TEXT "Extracting last version")" 0 0
-  if [ "${1}" = "addons" ]; then
-    rm -rf "${TMP_PATH}/addons"
-    mkdir -p "${TMP_PATH}/addons"
-    unzip "${TMP_PATH}/addons.zip" -d "${TMP_PATH}/addons" >/dev/null 2>&1
+function updateAddons() {
+  T="$(printf "$(TEXT "Update %s")" "$(TEXT "Addons")")"
+  MSG="$(TEXT "Extracting update file ...")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  else
     DIALOG --title "${T}" \
-      --infobox "$(printf "$(TEXT "Installing new %s ...")" "${1}")" 0 0
-    rm -Rf "${ADDONS_PATH}/"*
-    [ -f "${TMP_PATH}/addons/VERSION" ] && cp -f "${TMP_PATH}/addons/VERSION" "${ADDONS_PATH}/"
-    for PKG in $(ls ${TMP_PATH}/addons/*.addon 2>/dev/null); do
-      ADDON=$(basename ${PKG} | sed 's|.addon||')
-      rm -rf "${ADDONS_PATH}/${ADDON}"
-      mkdir -p "${ADDONS_PATH}/${ADDON}"
-      tar -xaf "${PKG}" -C "${ADDONS_PATH}/${ADDON}" >/dev/null 2>&1
-    done
-  elif [ "${1}" = "modules" ]; then
-    rm -rf "${MODULES_PATH}/"*
-    unzip ${TMP_PATH}/modules.zip -d "${MODULES_PATH}" >/dev/null 2>&1
-    # Rebuild modules if model/buildnumber is selected
+      --infobox "${MSG}" 0 0
+  fi
+  rm -rf "${TMP_PATH}/update"
+  mkdir -p "${TMP_PATH}/update"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  if [ $? -ne 0 ]; then
+    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    if [ "${2}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    else
+      DIALOG --title "${T}" \
+        --msgbox "${MSG}" 0 0
+    fi
+    return 1
+  fi
+  rm -Rf "${ADDONS_PATH}/"*
+  [ -f "${TMP_PATH}/update/VERSION" ] && cp -f "${TMP_PATH}/update/VERSION" "${ADDONS_PATH}/"
+  for PKG in $(ls ${TMP_PATH}/update/*.addon 2>/dev/null); do
+    ADDON=$(basename ${PKG} .addon)
+    rm -rf "${ADDONS_PATH}/${ADDON}"
+    mkdir -p "${ADDONS_PATH}/${ADDON}"
+    tar -xaf "${PKG}" -C "${ADDONS_PATH}/${ADDON}" >/dev/null 2>&1
+  done
+  touch ${PART1_PATH}/.build
+  MSG="$(printf "$(TEXT "%s updated with success!")" "$(TEXT "Addons")")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  elif [ "${2}" = "0" ]; then
+    DIALOG --title "${T}" \
+      --msgbox "${MSG}" 0 0
+  else
+    DIALOG --title "${T}" \
+      --infobox "${MSG}" 0 0
+  fi
+}
+
+# 1 - update file
+# 2 - silent
+function updateModules() {
+  T="$(printf "$(TEXT "Update %s")" "$(TEXT "Modules")")"
+  MSG="$(TEXT "Extracting update file ...")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  else
+    DIALOG --title "${T}" \
+      --infobox "${MSG}" 0 0
+  fi
+  rm -rf "${TMP_PATH}/update"
+  mkdir -p "${TMP_PATH}/update"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  if [ $? -ne 0 ]; then
+    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    if [ "${2}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    else
+      DIALOG --title "${T}" \
+        --msgbox "${MSG}" 0 0
+    fi
+    return 1
+  fi
+  rm -rf "${MODULES_PATH}/"*
+  cp -rf "${TMP_PATH}/update/"* "${MODULES_PATH}/"
+  if [ -n "${MODEL}" -a -n "${PRODUCTVER}" ]; then
     PLATFORM="$(readModelKey "${MODEL}" "platform")"
     KVER="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kver")"
     KPRE="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kpre")"
@@ -1570,16 +1757,19 @@ function updateExts() {
       writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
       while read ID DESC; do
         writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
-      done < <(getAllModules "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")
+      done <<<$(getAllModules "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")
     fi
   fi
   touch ${PART1_PATH}/.build
-  if [ ! "${2}" = "0" ]; then
+  MSG="$(printf "$(TEXT "%s updated with success!")" "$(TEXT "Modules")")"
+  if [ "${2}" = "-1" ]; then
+    echo "${T} - ${MSG}"
+  elif [ "${2}" = "0" ]; then
     DIALOG --title "${T}" \
-      --infobox "$(printf "$(TEXT "%s updated with success!")" "${1}")" 0 0
+      --msgbox "${MSG}" 0 0
   else
     DIALOG --title "${T}" \
-      --msgbox "$(printf "$(TEXT "%s updated with success!")" "${1}")" 0 0
+      --infobox "${MSG}" 0 0
   fi
 }
 
@@ -1587,69 +1777,66 @@ function updateExts() {
 function updateMenu() {
   while true; do
     CUR_QR_VER="${QR_VERSION:-0}"
-    CUR_ADDONS_VER="$(cat "${PART3_PATH}/addons/VERSION" 2>/dev/null)"
-    CUR_MODULES_VER="$(cat "${PART3_PATH}/modules/VERSION" 2>/dev/null)"
-    CUR_LKMS_VER="$(cat "${PART3_PATH}/lkms/VERSION" 2>/dev/null)"
+    CUR_ADDONS_VER="$(cat "${ADDONS_PATH}/VERSION" 2>/dev/null)"
+    CUR_MODULES_VER="$(cat "${MODULES_PATH}/VERSION" 2>/dev/null)"
     rm -f "${TMP_PATH}/menu"
-    echo "a \"$(TEXT "Update all")\"" >>"${TMP_PATH}/menu"
-    echo "r \"$(TEXT "Update QR")(${CUR_QR_VER:-None})\"" >>"${TMP_PATH}/menu"
-    echo "d \"$(TEXT "Update addons")(${CUR_ADDONS_VER:-None})\"" >>"${TMP_PATH}/menu"
-    echo "m \"$(TEXT "Update modules")(${CUR_MODULES_VER:-None})\"" >>"${TMP_PATH}/menu"
+    echo "a \"$(TEXT "Update") $(TEXT "All")\"" >>"${TMP_PATH}/menu"
+    echo "r \"$(TEXT "Update") $(TEXT "QR")(${CUR_QR_VER:-None})\"" >>"${TMP_PATH}/menu"
+    echo "d \"$(TEXT "Update") $(TEXT "Addons")(${CUR_ADDONS_VER:-None})\"" >>"${TMP_PATH}/menu"
+    echo "m \"$(TEXT "Update") $(TEXT "Modules")(${CUR_MODULES_VER:-None})\"" >>"${TMP_PATH}/menu"
     echo "u \"$(TEXT "Local upload")\"" >>"${TMP_PATH}/menu"
     echo "b \"$(TEXT "Pre Release:") \Z4${PRERELEASE}\Zn\"" >>"${TMP_PATH}/menu"
     echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
-
-    DIALOG --title "$(TEXT "Update")" \
-      --menu "$(TEXT "Manually uploading update.zip,addons.zip,modules.zip to /tmp/ will skip the download.")" 0 0 0 --file "${TMP_PATH}/menu" \
-      2>${TMP_PATH}/resp
-    [ $? -ne 0 ] && return
+    if [ -z "${1}" ]; then
+      SILENT="0"
+      DIALOG --title "$(TEXT "Update")" \
+        --menu "$(TEXT "Manually uploading update*.zip,addons*.zip,modules*.zip to /tmp/ will skip the download.")" 0 0 0 --file "${TMP_PATH}/menu" \
+        2>${TMP_PATH}/resp
+      [ $? -ne 0 ] && return
+    else
+      SILENT="-1"
+      echo "${1}" >"${TMP_PATH}/resp"
+    fi
     case "$(<${TMP_PATH}/resp)" in
     a)
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "addons")")"
-      if [ ! -f "${TMP_PATH}/addons.zip" ]; then
-        downloadExts "addons" "${CUR_ADDONS_VER:-None}" "https://github.com/XXXXXX/qr-addons" "addons" "1"
-      fi
-      [ -f "${TMP_PATH}/addons.zip" ] && updateExts "addons" "1"
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "modules")")"
-      if [ ! -f "${TMP_PATH}/modules.zip" ]; then
-        downloadExts "modules" "${CUR_MODULES_VER:-None}" "https://github.com/XXXXXX/qr-modules" "modules" "1"
-      fi
-      [ -f "${TMP_PATH}/modules.zip" ] && updateExts "modules" "1"
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "QR")")"
-      if [ ! -f "${TMP_PATH}/update.zip" ]; then
-        downloadExts "QR" "${CUR_QR_VER:-None}" "https://github.com/XXXXXX/qr" "update" "0"
-      fi
-      [ -f "${TMP_PATH}/update.zip" ] && updateQR "QR"
+      F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -z "${F}" ] && downloadExts "$(TEXT "All")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "updateall" "${SILENT}"
+      F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && updateQR "${F}" "${SILENT}"
       ;;
     r)
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "QR")")"
-      if [ ! -f "${TMP_PATH}/update.zip" ]; then
-        downloadExts "QR" "${CUR_QR_VER:-None}" "https://github.com/XXXXXX/qr" "update" "0"
-        [ $? -ne 0 ] && continue
-      fi
-      updateQR "QR"
+      F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -z "${F}" ] && downloadExts "$(TEXT "QR")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "update" "${SILENT}"
+      F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && updateQR "${F}" "${SILENT}"
       ;;
     d)
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "addons")")"
-      if [ ! -f "${TMP_PATH}/addons.zip" ]; then
-        downloadExts "addons" "${CUR_ADDONS_VER:-None}" "https://github.com/XXXXXX/qr-addons" "addons" "0"
-        [ $? -ne 0 ] && continue
+      if [ -z "${DEBUG}" ]; then
+        DIALOG --title "$(TEXT "Update")" \
+          --msgbox "$(printf "$(TEXT "No longer supports update %s separately. Please choose to update All/QR")" "$(TEXT "Addons")")" 0 0
+        continue
       fi
-      updateExts "addons" "0"
+      F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -z "${F}" ] && downloadExts "$(TEXT "Addons")" "${CUR_ADDONS_VER:-None}" "https://github.com/RROrg/qr-addons" "addons" "${SILENT}"
+      F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && updateAddons "${F}" "${SILENT}"
       ;;
     m)
-      T="$(printf "$(TEXT "Update %s")" "$(TEXT "modules")")"
-      if [ ! -f "${TMP_PATH}/modules.zip" ]; then
-        downloadExts "modules" "${CUR_MODULES_VER:-None}" "https://github.com/XXXXXX/qr-modules" "modules" "0"
-        [ $? -ne 0 ] && continue
+      if [ -z "${DEBUG}" ]; then
+        DIALOG --title "$(TEXT "Update")" \
+          --msgbox "$(printf "$(TEXT "No longer supports update %s separately. Please choose to update All/QR")" "$(TEXT "Modules")")" 0 0
+        continue
       fi
-      updateExts "modules" "0"
+      F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -z "${F}" ] && downloadExts "$(TEXT "Modules")" "${CUR_MODULES_VER:-None}" "https://github.com/RROrg/qr-modules" "modules" "${SILENT}"
+      F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && updateModules "${F}" "${SILENT}"
       ;;
     u)
-      if ! tty | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
+      if ! tty 2>/dev/null | grep -q "/dev/pts" || [ -z "${SSH_TTY}" ]; then
         MSG=""
         MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
-        MSG+="$(TEXT "Or upload update.zip, addons.zip, modules.zip to /tmp/ via DUFS will skip the download.\n")"
+        MSG+="$(TEXT "Manually uploading update*.zip, addons*.zip, modules*.zip to /tmp/ will skip the download.")"
         DIALOG --title "$(TEXT "Update")" \
           --msgbox "${MSG}" 0 0
         return
@@ -1680,21 +1867,19 @@ function updateMenu() {
           --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
       else
         if [[ "${USER_FILE}" = update*.zip ]]; then
-          rm -f "${TMP_PATH}/update.zip"
-          mv -f "${TMP_UP_PATH}/${USER_FILE}" "${TMP_PATH}/update.zip"
-          updateQR "QR"
+          rm -f ${TMP_PATH}/update*.zip
+          updateQR "${USER_FILE}" "${SILENT}"
         elif [[ "${USER_FILE}" = addons*.zip ]]; then
-          rm -f "${TMP_PATH}/addons.zip"
-          mv -f "${TMP_UP_PATH}/${USER_FILE}" "${TMP_PATH}/addons.zip"
-          updateExts "addons" "0"
+          rm -f ${TMP_PATH}/addons*.zip
+          updateAddons "${USER_FILE}" "${SILENT}"
         elif [[ "${USER_FILE}" = modules*.zip ]]; then
-          rm -f "${TMP_PATH}/modules.zip"
-          mv -f "${TMP_UP_PATH}/${USER_FILE}" "${TMP_PATH}/modules.zip"
-          updateExts "modules" "0"
+          rm -f ${TMP_PATH}/modules*.zip
+          updateModules "${USER_FILE}" "${SILENT}"
         else
           DIALOG --title "$(TEXT "Update")" \
             --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
         fi
+        rm -f "${USER_FILE}"
       fi
       ;;
     b)
@@ -1704,6 +1889,7 @@ function updateMenu() {
       ;;
     e) return ;;
     esac
+    [ -z "${1}" ] || return
   done
 }
 
@@ -1719,20 +1905,30 @@ function notepadMenu() {
 
 ###############################################################################
 ###############################################################################
-
-if [ "x$1" = "xb" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
-  updateAddons
+if [ "${1}" = "update" ]; then
+  EXT=${2:-"a"}
+  updateMenu "${EXT}"
+  exit 0
+fi
+if [ "${1}" = "make" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
+  make
+  exit
+fi
+if [ "${1}" = "boot" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
   make
   boot && exit 0 || sleep 5
 fi
 # Main loop
 NEXT="m"
+[ -n "$(ls ${TMP_PATH}/pats/*.pat 2>/dev/null)" ] && NEXT="u"
 [ -f "${PART1_PATH}/.build" ] && NEXT="d"
 [ -n "${MODELID}" ] && NEXT="v"
 while true; do
-  echo "m \"$(TEXT "Choose a model")\"" >"${TMP_PATH}/menu"
+  echo -n "" >"${TMP_PATH}/menu"
+  echo "m \"$(TEXT "Choose a model")\"" >>"${TMP_PATH}/menu"
   if [ -n "${MODELID}" ]; then
     echo "n \"$(TEXT "Choose a version")\"" >>"${TMP_PATH}/menu"
+    echo "u \"$(TEXT "Parse img")\"" >>"${TMP_PATH}/menu"
     if [ -n "${VERSION}" ]; then
       echo "a \"$(TEXT "Addons menu")\"" >>"${TMP_PATH}/menu"
       echo "o \"$(TEXT "Modules menu")\"" >>"${TMP_PATH}/menu"
@@ -1751,7 +1947,7 @@ while true; do
   fi
   echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"
   echo "k \"$(TEXT "Choose a keymap")\"" >>"${TMP_PATH}/menu"
-  if [ ${CLEARCACHE} -eq 1 -a -d "${PART8_PATH}/dl" ]; then
+  if [ 0$(du -m ${PART8_PATH}/dl 2>/dev/null | awk '{printf $1}') -gt 1 ]; then
     echo "c \"$(TEXT "Clean disk cache")\"" >>"${TMP_PATH}/menu"
   fi
   echo "p \"$(TEXT "Update menu")\"" >>"${TMP_PATH}/menu"
@@ -1769,6 +1965,10 @@ while true; do
     ;;
   n)
     versionMenu
+    NEXT="d"
+    ;;
+  u)
+    ParseImg
     NEXT="d"
     ;;
   a)

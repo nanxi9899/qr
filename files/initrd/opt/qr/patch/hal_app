@@ -2,20 +2,22 @@
 
 extract_rootfs2() {
   [ -z "$1" ] && return 1
-  echo "==== hal_app: extract_rootfs2 $1 ====" 1>>/dev/kmsg 2>>/dev/kmsg
+  echo "==== hal_app: extract_rootfs2 $1 Begin ====" 1>/dev/kmsg 2>&1
   _flash_tmp="/flashfs_tmp"
-  [ -d "${_flash_tmp}" ] || /bin/mkdir ${_flash_tmp} 1>>/dev/kmsg 2>>/dev/kmsg
-  [ -f "${_flash_tmp}/boot/rootfs2.bz" ] || /bin/mount $1 ${_flash_tmp} -o ro 1>>/dev/kmsg 2>>/dev/kmsg
+  [ -d "${_flash_tmp}" ] || /bin/mkdir ${_flash_tmp} 1>/dev/kmsg 2>&1
+  [ -f "${_flash_tmp}/boot/rootfs2.bz" ] || /bin/mount $1 ${_flash_tmp} -o ro 1>/dev/kmsg 2>&1
   if [ $? != 0 ]; then
-    /bin/echo "hal_app: mount $1 failed." 1>>/dev/kmsg 2>>/dev/kmsg
+    /bin/echo "hal_app: mount $1 failed." 1>/dev/kmsg 2>&1
+    echo "==== hal_app: extract_rootfs2 $1 ====" 1>/dev/kmsg 2>&1
     return 1
   else
-    /bin/cat ${_flash_tmp}/boot/rootfs2.bz | unlzma -c | tar -xf - -C / 1>>/dev/kmsg 2>>/dev/kmsg
+    /bin/cat ${_flash_tmp}/boot/rootfs2.bz | unlzma -c | tar -xf - -C / 1>/dev/kmsg 2>&1
     #/bin/tar -xjf ${_flash_tmp}/boot/rootfs2.bz -C / 1>/dev/null 2>&1
-    /bin/echo "hal_app: extract_rootfs2 successful." 1>>/dev/kmsg 2>>/dev/kmsg
-    /bin/umount $1 1>>/dev/kmsg 2>>/dev/kmsg
+    /bin/umount $1 1>/dev/kmsg 2>&1
     /bin/sync
     ls / >>/dev/kmsg
+    /bin/echo "hal_app: extract_rootfs2 successful." 1>/dev/kmsg 2>&1
+    echo "==== hal_app: extract_rootfs2 $1 End ======" 1>/dev/kmsg 2>&1
     return 0
   fi
 }

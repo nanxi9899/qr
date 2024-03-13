@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: QR\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-01-21 06:01+0800\n"
-"PO-Revision-Date: 2024-01-21 10:05+0800\n"
+"POT-Creation-Date: 2024-03-14 05:14+0800\n"
+"PO-Revision-Date: 2024-03-14 05:16+0800\n"
 "Last-Translator: Ing <wjz304>\n"
 "Language-Team: Chinese (simplified) <i18n-zh@RROrg>\n"
 "Language: zh_CN\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Loader is not init!"
 msgstr "引导未初始化!"
 
-#: boot.sh:10 init.sh:98
+#: boot.sh:10 init.sh:105
 msgid "Loader is not configured!"
 msgstr "引导未配置!"
 
@@ -29,11 +29,11 @@ msgstr "引导未配置!"
 msgid "Welcome to %s"
 msgstr "Welcome to %s"
 
-#: boot.sh:35
+#: boot.sh:34
 msgid "QNAP initrd changed"
-msgstr "QNAP initrd 已更改"
+msgstr "QNAP initrd 已改变"
 
-#: boot.sh:38
+#: boot.sh:37
 msgid ""
 "initrd not patched,\\nPlease upgrade the bootloader version and try again."
 "\\nPatch error:\\n"
@@ -41,23 +41,23 @@ msgstr "initrd 打补丁失败,\\n请升级引导版本并重试.\\nPatch 错误
 
 #: boot.sh:58
 msgid "Model:"
-msgstr "型号: "
+msgstr "型号:    "
 
 #: boot.sh:59
 msgid "Build:"
-msgstr "版本: "
+msgstr "版本:    "
 
 #: boot.sh:60
 msgid "DMI:  "
-msgstr "DMI:  "
+msgstr "DMI:     "
 
 #: boot.sh:61
 msgid "CPU:  "
-msgstr "CPU:  "
+msgstr "CPU:     "
 
 #: boot.sh:62
 msgid "MEM:  "
-msgstr "MEM:  "
+msgstr "MEM:     "
 
 #: boot.sh:72
 msgid ""
@@ -65,63 +65,67 @@ msgid ""
 "for the bootloader disk."
 msgstr "除引导盘外, 请至少插入一块 sata/scsi 磁盘进行系统安装."
 
-#: boot.sh:100
+#: boot.sh:104
 msgid "Cmdline:\\n"
 msgstr "Cmdline:\\n"
 
-#: boot.sh:106
+#: boot.sh:110
 msgid "Reboot to boot directly in QNAP"
-msgstr "重启并直接进入 QNAP 引导"
+msgstr "重启并直接进入 QNAP"
 
-#: boot.sh:112 init.sh:111
+#: boot.sh:116 init.sh:118
 msgid "Detected %s network cards."
 msgstr "检测到 %s 个网卡."
 
-#: boot.sh:113 init.sh:112
+#: boot.sh:117 init.sh:119
 msgid "Checking Connect."
 msgstr "检查连接."
 
-#: boot.sh:133
-msgid "Waiting IP.(For reference only)"
-msgstr "获取 IP.(仅供参考)"
+#: boot.sh:129 init.sh:129
+msgid "connected."
+msgstr "已连接."
 
-#: boot.sh:140 init.sh:137
+#: boot.sh:136 init.sh:136
+msgid "Waiting IP."
+msgstr "获取 IP."
+
+#: boot.sh:143 init.sh:143
 msgid "DOWN"
 msgstr "关闭"
 
-#: boot.sh:144 init.sh:141
+#: boot.sh:147 init.sh:147
 msgid "NOT CONNECTED"
 msgstr "未连接"
 
-#: boot.sh:148 init.sh:145
+#: boot.sh:151 init.sh:151
 msgid "TIMEOUT (Please check the IP on the router.)"
 msgstr "超时 (请检查路由器上的IP.)"
 
-#: boot.sh:154
+#: boot.sh:157
 msgid "Access \\033[1;34mhttp://%s/\\033[0m to connect the QNAP via web."
-msgstr "在浏览器中访问 \\033[1;34mhttp://%s/\\033[0m 链接 QNAP."
+msgstr "在浏览器中访问 \\033[1;34mhttp://%s:5000\\033[0m 链接 QNAP."
 
-#: boot.sh:166
+#: boot.sh:169
 msgid "%2ds (Changing access(ssh/web) status will interrupt boot)"
 msgstr "%2ds ((ssh/web)连接状态改变将中断启动)"
 
-#: boot.sh:170
+#: boot.sh:173
 msgid "access(ssh/web) status has changed and booting is interrupted."
 msgstr "(ssh/web)连接状态已改变, 启动被中断."
 
-#: boot.sh:180
+#: boot.sh:183
 msgid "Loading QNAP kernel..."
-msgstr "加载 QNAP 内核..."
+msgstr "加载 QNAP 内核 ..."
 
-#: boot.sh:193
+#: boot.sh:196
 msgid "Warning, running kexec with --noefi param, strange things will happen!!"
 msgstr "警告, 使用'--noefi'参数运行'kexec', 可能有不好的事情发生!!"
 
-#: boot.sh:198
+#: boot.sh:201
 msgid "Booting ..."
 msgstr "引导中 ..."
 
-#: boot.sh:200
+#: boot.sh:203
 msgid ""
 "[This interface will not be operational. Please wait a few minutes.\\nFind "
 "QNAP via Qfinder Pro and connect.]"
@@ -131,234 +135,247 @@ msgstr "[该界面已不可操作. 请在数分钟后\\n通过 Qfinder Pro 查�
 msgid "Network devices not found!"
 msgstr "未找到网卡!"
 
-#: init.sh:75
+#: init.sh:81
 msgid "Loader disk neither USB or SATA/SCSI/NVME/MMC DoM"
 msgstr "引导磁盘仅支持 USB 或者 SATA/SCSI/NVME/MMC DoM"
 
-#: init.sh:83
+#: init.sh:90
 msgid "Loader disk:"
 msgstr "引导盘:"
 
-#: init.sh:91
+#: init.sh:98
 msgid "Loading keymap"
 msgstr "加载键盘映射"
 
-#: init.sh:101
+#: init.sh:108
 msgid "User requested edit settings."
 msgstr "用户触发编辑设置."
 
-#: init.sh:130
-msgid "Waiting IP."
-msgstr "获取 IP."
-
-#: init.sh:151
+#: init.sh:157
 msgid ""
 "Access \\033[1;34mhttp://%s:7681\\033[0m to configure the loader via web "
 "terminal."
 msgstr ""
 "在浏览器中访问 \\033[1;34mhttp://%s:7681\\033[0m 进入 WEB 终端进行配置."
 
-#: init.sh:161
+#: init.sh:167
 msgid "Call \\033[1;32mmenu.sh\\033[0m to configure loader"
 msgstr "执行 \\033[1;32mmenu.sh\\033[0m 进入设置菜单"
 
-#: init.sh:163
+#: init.sh:169
 msgid "User config is on"
 msgstr "用户配置文件位于"
 
-#: init.sh:164
+#: init.sh:170
 msgid "TTYD: \\033[1;34mhttp://qr:7681/\\033[0m"
 msgstr "TTYD: \\033[1;34mhttp://qr:7681/\\033[0m"
 
-#: init.sh:165
+#: init.sh:171
 msgid "DUFS: \\033[1;34mhttp://qr:7304/\\033[0m"
 msgstr "DUFS: \\033[1;34mhttp://qr:7304/\\033[0m"
 
-#: init.sh:166
+#: init.sh:172
 msgid "TTYD&DUFS: \\033[1;34mhttp://qr:80/\\033[0m"
 msgstr "TTYD&DUFS: \\033[1;34mhttp://qr:80/\\033[0m"
 
-#: init.sh:168
-msgid "Default SSH Root password is"
-msgstr "默认 SSH 的 root 密码为"
+#: init.sh:174
+msgid "Default SSH \\033[1;31mroot\\033[0m password is"
+msgstr "默认 SSH 的 \\033[1;31mroot\\033[0m 密码为"
 
-#: init.sh:182
+#: init.sh:188
 msgid ""
 "You have less than 4GB of RAM, if errors occur in loader creation, please "
 "increase the amount of memory."
 msgstr "您的 RAM 不足 4GB, 如果在创建引导时出现错误, 请增加内存."
 
-#: menu.sh:91 menu.sh:143
+#: menu.sh:92 menu.sh:99 menu.sh:112
 msgid "Model"
 msgstr "型号"
 
-#: menu.sh:92
-msgid "Getting models"
-msgstr "获取型号"
+#: menu.sh:93
+msgid "Getting models ..."
+msgstr "获取型号中 ..."
 
-#: menu.sh:100
+#: menu.sh:98 menu.sh:111 menu.sh:162
+msgid "Network error, please check the network connection and try again."
+msgstr "网络错误, 请检查网络连接并重试."
+
+#: menu.sh:119
 msgid "Choose the model"
 msgstr "选择型号"
 
-#: menu.sh:144
-msgid "Getting versions"
-msgstr "获取版本"
-
-#: menu.sh:147 menu.sh:1735
-msgid "Choose a version"
-msgstr "选择版本"
-
-#: menu.sh:157
-msgid "Product Version"
+#: menu.sh:157 menu.sh:163 menu.sh:170 menu.sh:186
+msgid "Version"
 msgstr "版本"
 
 #: menu.sh:158
+msgid "Getting versions ..."
+msgstr "获取版本中 ..."
+
+#: menu.sh:169
+msgid "No available versions to choose, please rechoose another model."
+msgstr "没有可用的版本供选择, 请重新选择其他的型号."
+
+#: menu.sh:176 menu.sh:1930
+msgid "Choose a version"
+msgstr "选择版本"
+
+#: menu.sh:187
 msgid ""
 "The current version has been set to %s. Do you want to reset the version?"
 msgstr "当前版本已设置为 %s. 是否要重置版本?"
 
-#: menu.sh:203 menu.sh:220 menu.sh:225 menu.sh:231 menu.sh:242 menu.sh:250
-#: menu.sh:273 menu.sh:280 menu.sh:284 menu.sh:298 menu.sh:302 menu.sh:310
-#: menu.sh:313
+#: menu.sh:211 menu.sh:1931
+msgid "Parse img"
+msgstr "解析 img"
+
+#: menu.sh:212 menu.sh:1096
+msgid "This function has not yet been implemented, so stay tuned!"
+msgstr "该功能暂未实现, 敬请期待!"
+
+#: menu.sh:240 menu.sh:257 menu.sh:262 menu.sh:268 menu.sh:279 menu.sh:287
+#: menu.sh:310 menu.sh:317 menu.sh:321 menu.sh:335 menu.sh:339 menu.sh:347
+#: menu.sh:350 menu.sh:1684 menu.sh:1714 menu.sh:1785 menu.sh:1816 menu.sh:1820
 msgid "Addons"
 msgstr "插件"
 
-#: menu.sh:204 menu.sh:342 menu.sh:496 menu.sh:1762
+#: menu.sh:241 menu.sh:379 menu.sh:533 menu.sh:1958
 msgid "Choose a option"
 msgstr "选择一个选项"
 
-#: menu.sh:205
+#: menu.sh:242
 msgid "Add an addon"
 msgstr "添加插件"
 
-#: menu.sh:206
+#: menu.sh:243
 msgid "Delete addons"
 msgstr "删除插件"
 
-#: menu.sh:207
+#: menu.sh:244
 msgid "Show all addons"
 msgstr "显示所有插件"
 
-#: menu.sh:208
+#: menu.sh:245
 msgid "Upload a external addon"
 msgstr "上传外部插件"
 
-#: menu.sh:209 menu.sh:348 menu.sh:494 menu.sh:822 menu.sh:1600 menu.sh:1759
-#: menu.sh:1831
+#: menu.sh:246 menu.sh:385 menu.sh:531 menu.sh:1254 menu.sh:1789 menu.sh:1955
+#: menu.sh:2031
 msgid "Exit"
 msgstr "退出"
 
-#: menu.sh:221
+#: menu.sh:258
 msgid "No available addons to add"
 msgstr "没有可用的插件可添加"
 
-#: menu.sh:226
+#: menu.sh:263
 msgid "Select an addon"
 msgstr "选择插件"
 
-#: menu.sh:232
+#: menu.sh:269
 msgid "Type a optional params to addon"
 msgstr "输入插件的加载参数"
 
-#: menu.sh:243
+#: menu.sh:280
 msgid "No user addons to remove"
 msgstr "没有要删除的用户插件"
 
-#: menu.sh:251
+#: menu.sh:288
 msgid "Select addon to remove"
 msgstr "选择要删除的插件"
 
-#: menu.sh:264
+#: menu.sh:301
 msgid ""
 "Name with color \"\\Z4blue\\Zn\" have been added, with color \"black\" are "
 "not added.\\n\\n"
 msgstr "名称颜色为\"\\Z4蓝色\\Zn\"的为已添加, 颜色为\"黑色\"的为未添加.\\n\\n"
 
-#: menu.sh:279 menu.sh:420 menu.sh:1651
+#: menu.sh:316 menu.sh:457 menu.sh:1838
 msgid ""
 "This feature is only available when accessed via ssh (Requires a terminal "
 "that supports ZModem protocol).\\n"
 msgstr "此功能仅在通过 ssh 访问时可用(需要支持 ZModem 协议的终端).\\n"
 
-#: menu.sh:285
+#: menu.sh:322
 msgid "Please upload the *.addons file."
 msgstr "请上传 *.addons 文件."
 
-#: menu.sh:299 menu.sh:455 menu.sh:1680 menu.sh:1696
+#: menu.sh:336 menu.sh:492 menu.sh:1867 menu.sh:1880
 msgid "Not a valid file, please try again!"
 msgstr "不是有效的文件, 请重试!"
 
-#: menu.sh:303
+#: menu.sh:340
 msgid "The addon already exists. Do you want to overwrite it?"
 msgstr "该插件已存在, 是否覆盖?"
 
-#: menu.sh:311
+#: menu.sh:348
 msgid "Addon '%s' added to loader, Please enable it in 'Add an addon' menu."
 msgstr "插件 '%s' 已添加到引导中, 请在'添加插件' 菜单中开启."
 
-#: menu.sh:314
+#: menu.sh:351
 msgid "File format not recognized!"
 msgstr "文件格式无法识别!"
 
-#: menu.sh:341 menu.sh:354 menu.sh:367 menu.sh:404 menu.sh:421 menu.sh:431
-#: menu.sh:434 menu.sh:450 menu.sh:454
+#: menu.sh:378 menu.sh:391 menu.sh:404 menu.sh:441 menu.sh:458 menu.sh:468
+#: menu.sh:471 menu.sh:487 menu.sh:491 menu.sh:1729 menu.sh:1764 menu.sh:1786
+#: menu.sh:1827 menu.sh:1831
 msgid "Modules"
 msgstr "模块"
 
-#: menu.sh:343
+#: menu.sh:380
 msgid "Show/Select modules"
 msgstr "显示/选择模块"
 
-#: menu.sh:344
+#: menu.sh:381
 msgid "Select loaded modules"
 msgstr "选择已识别的模块"
 
-#: menu.sh:345
+#: menu.sh:382
 msgid "Upload a external module"
 msgstr "上传一个外部模块"
 
-#: menu.sh:346
+#: menu.sh:383
 msgid "Priority use of official drivers:"
 msgstr "优先使用官方模块:"
 
-#: menu.sh:347
-msgid "Edit modules that need to be copied to DSM"
-msgstr "编辑需要拷贝到 DSM 的模块"
+#: menu.sh:384
+msgid "Edit modules that need to be copied to QNAP"
+msgstr "编辑需要拷贝到 QNAP 的模块"
 
-#: menu.sh:355
+#: menu.sh:392
 msgid "Reading modules ..."
 msgstr "读取模块中 ..."
 
-#: menu.sh:368
+#: menu.sh:405
 msgid "Select all"
 msgstr "选择全部"
 
-#: menu.sh:369
+#: menu.sh:406
 msgid "Deselect all"
 msgstr "取消全选"
 
-#: menu.sh:370
+#: menu.sh:407
 msgid "Select modules to include"
-msgstr "选择要加载的插件"
+msgstr "选择要加载的模块"
 
-#: menu.sh:405
+#: menu.sh:442
 msgid "Selecting loaded modules"
 msgstr "选择已识别的模块"
 
-#: menu.sh:426
+#: menu.sh:463
 msgid ""
 "This function is experimental and dangerous. If you don't know much, please "
 "exit.\\n"
 msgstr "这个功能是实验性的, 很危险. 如果你知道的不多, 请退出. \\n"
 
-#: menu.sh:427
+#: menu.sh:464
 msgid ""
 "The imported .ko of this function will be implanted into the corresponding "
 "arch's modules package, which will affect all models of the arch.\\n"
 msgstr ""
 "该功能导入 .ko 将被植入相应的架构的模块包中, 这将影响该架构的所有型号.\\n"
 
-#: menu.sh:428
+#: menu.sh:465
 msgid ""
 "This program will not determine the availability of imported modules or even "
 "make type judgments, as please double check if it is correct.\\n"
@@ -366,7 +383,7 @@ msgstr ""
 "该程序不会判断导入的驱动模块的可用性, 甚至不会做类型判断, 因从请你再三确认是"
 "否正确.\\n"
 
-#: menu.sh:429
+#: menu.sh:466
 msgid ""
 "If you want to remove it, please go to the \"Update Menu\" -> \"Update "
 "modules\" to forcibly update the modules. All imports will be reset.\\n"
@@ -374,54 +391,54 @@ msgstr ""
 "如果您想删除它, 请转到 \"更新\"->\"更新模块\" 强制更新模块, 所有导入都将被重"
 "置.\\n"
 
-#: menu.sh:430
+#: menu.sh:467
 msgid "Do you want to continue?"
 msgstr "是否继续?"
 
-#: menu.sh:435
+#: menu.sh:472
 msgid "Please upload the *.ko file."
 msgstr "请上传 *.ko 文件."
 
-#: menu.sh:451
+#: menu.sh:488
 msgid "Module '%s' added to %s-%s"
 msgstr "模块 '%s' 已添加到 %s-%s"
 
-#: menu.sh:469 menu.sh:777 menu.sh:1335 menu.sh:1342 menu.sh:1365
+#: menu.sh:506 menu.sh:799 menu.sh:817 menu.sh:824 menu.sh:847
 msgid "Edit with caution"
 msgstr "请谨慎编辑"
 
-#: menu.sh:489
+#: menu.sh:526
 msgid "Add/Edit a cmdline item"
 msgstr "添加/编辑 cmdline 参数"
 
-#: menu.sh:490
+#: menu.sh:527
 msgid "Show/Delete cmdline items"
 msgstr "显示/删除 cmdline 参数"
 
-#: menu.sh:492
+#: menu.sh:529
 msgid "Define SN"
 msgstr "自定义 SN"
 
-#: menu.sh:495 menu.sh:514 menu.sh:523 menu.sh:547 menu.sh:555 menu.sh:570
-#: menu.sh:579
+#: menu.sh:532 menu.sh:550 menu.sh:559 menu.sh:583 menu.sh:591 menu.sh:606
+#: menu.sh:615
 msgid "Cmdline"
 msgstr "Cmdline"
 
-#: menu.sh:502
+#: menu.sh:539
 msgid "Commonly used cmdlines:\\n"
 msgstr "常用 cmdlines:\\n"
 
-#: menu.sh:503
+#: menu.sh:540
 msgid " * \\Z4init_debug=yes\\Zn\\n    enter init debug mode.\\n"
-msgstr " * \\Z4init_debug=yes\\Zn\\n    进入 init debug 模式.\\n"
+msgstr " * \\Z4init_debug=yes\\Zn\\n    开启 init debug 模式.\\n"
 
-#: menu.sh:505
+#: menu.sh:541
 msgid ""
 " * \\Z4disable_mtrr_trim=\\Zn\\n    disables kernel trim any uncacheable "
 "memory out.\\n"
 msgstr " * \\Z4disable_mtrr_trim=\\Zn\\n    禁用内核修剪任何不可缓存的内存.\\n"
 
-#: menu.sh:506
+#: menu.sh:542
 msgid ""
 " * \\Z4intel_idle.max_cstate=1\\Zn\\n    Set the maximum C-state depth "
 "allowed by the intel_idle driver.\\n"
@@ -429,17 +446,17 @@ msgstr ""
 " * \\Z4intel_idle.max_cstate=1\\Zn\\n    设置 intel_idle 驱动允许使用的最大 "
 "C-state 深度.\\n"
 
-#: menu.sh:507
+#: menu.sh:543
 msgid ""
 " * \\Z4pcie_port_pm=off\\Zn\\n    Turn off the power management of the PCIe "
 "port.\\n"
 msgstr " * \\Z4pcie_port_pm=off\\Zn\\n    关闭 PCIe 端口的电源管理.\\n"
 
-#: menu.sh:508
+#: menu.sh:544
 msgid " * \\Z4libata.force=noncq\\Zn\\n    Disable NCQ for all SATA ports.\\n"
 msgstr " * \\Z4libata.force=noncq\\Zn\\n    禁用硬盘的 NCQ 功能.\\n"
 
-#: menu.sh:509
+#: menu.sh:545
 msgid ""
 " * \\Z4i915.enable_guc=2\\Zn\\n    Enable the GuC firmware on Intel graphics "
 "hardware.(value: 1,2 or 3)\\n"
@@ -447,643 +464,618 @@ msgstr ""
 " * \\Z4i915.enable_guc=2\\Zn\\n    启用 Intel 核显上的 GuC 固件.(值: 1,2 or "
 "3)\\n"
 
-#: menu.sh:510
+#: menu.sh:546
 msgid ""
 " * \\Z4i915.max_vfs=7\\Zn\\n     Set the maximum number of virtual functions "
 "(VFs) that can be created for Intel graphics hardware.\\n"
 msgstr ""
 " * \\Z4i915.max_vfs=7\\Zn\\n     设置可创建虚拟核显 (VFs) 的最大数量.\\n"
 
-#: menu.sh:511
+#: menu.sh:547
 msgid "\\nEnter the parameter name and value you need to add.\\n"
 msgstr "\\n输入需要添加的参数名称和值.\\n"
 
-#: menu.sh:524
+#: menu.sh:560
 msgid "Invalid parameter name, retry?"
 msgstr "无效参数名称, 重试?"
 
-#: menu.sh:548
+#: menu.sh:584
 msgid "No user cmdline to remove"
 msgstr "没有用户参数被删除"
 
-#: menu.sh:556
+#: menu.sh:592
 msgid "Select cmdline to remove"
 msgstr "选择要删除的参数"
 
-#: menu.sh:567
+#: menu.sh:603
 msgid "Note: The SN must be 10 characters long.\\n"
-msgstr "注意: SN 必须为10个字符.\\n"
+msgstr "注意: SN 字符长度必须为10.\\n"
 
-#: menu.sh:571
+#: menu.sh:607
 msgid "Random"
 msgstr "随机"
 
-#: menu.sh:580
+#: menu.sh:616
 msgid "Invalid SN, retry?"
 msgstr "无效 SN, 重试?"
 
-#: menu.sh:619
+#: menu.sh:651
 msgid "%s cached."
 msgstr "%s 已缓存."
 
-#: menu.sh:623
+#: menu.sh:655
 msgid "Cleaning cache ..."
 msgstr "清除缓存 ..."
 
-#: menu.sh:629
+#: menu.sh:661
 msgid "Downloading %s ..."
 msgstr "下载 %s 中 ..."
 
-#: menu.sh:640
+#: menu.sh:674
 msgid "Check internet or cache disk space.\\nError: %d:%d"
 msgstr "请检查网络连接或磁盘空间.\\nError: %d:%d"
 
-#: menu.sh:646
+#: menu.sh:680
 msgid "Checking hash of %s: "
 msgstr "检查 %s 的 hash: "
 
-#: menu.sh:649
+#: menu.sh:683
 msgid ""
 "md5 hash of zip not match, Please reget zip data from the version menu and "
 "try again!"
-msgstr "zip 的 md5 Hash 不匹配, 请在版本菜单中重新获取 zip 数据后重试!"
+msgstr "md5 Hash 不匹配, 请在版本菜单中重新获取 zip 数据后重试!"
 
-#: menu.sh:652 menu.sh:663 menu.sh:671 menu.sh:687 menu.sh:693 menu.sh:703
+#: menu.sh:686 menu.sh:694 menu.sh:701 menu.sh:716 menu.sh:722 menu.sh:732
 msgid "OK"
 msgstr "OK"
 
-#: menu.sh:656
+#: menu.sh:688
 msgid "Extracting zip ..."
 msgstr "解压 zip 中 ..."
 
-#: menu.sh:664
+#: menu.sh:695
 msgid "Encrypting img ..."
-msgstr "解密 img 中 ..."
+msgstr "解压 img 中 ..."
 
-#: menu.sh:679
+#: menu.sh:709
 msgid "Extracting tgz ..."
 msgstr "解压 tgz 中 ..."
 
-#: menu.sh:688
+#: menu.sh:717
 msgid "Setting hash: "
 msgstr "设置 hash: "
 
-#: menu.sh:695
+#: menu.sh:724
 msgid "Copying files: "
 msgstr "拷贝文件: "
 
-#: menu.sh:727
-msgid "Addon %s not found!"
-msgstr "插件 %s 未找到!"
-
-#: menu.sh:743
+#: menu.sh:762
 msgid ""
 "Do not patched,\\nPlease upgrade the bootloader version and try again."
 "\\nPatch error:\\n"
 msgstr "打补丁失败,\\n请升级引导版本并重试.\\nPatch 错误:\\n"
 
-#: menu.sh:748
+#: menu.sh:767
+msgid "Cleaning ..."
+msgstr "清除中 ..."
+
+#: menu.sh:770
 msgid "Ready!"
 msgstr "已就绪!"
 
-#: menu.sh:751 menu.sh:1761
+#: menu.sh:773 menu.sh:1957
 msgid "Main menu"
 msgstr "主菜单"
 
-#: menu.sh:752
+#: menu.sh:774
 msgid "Making ..."
 msgstr "编译中 ..."
 
-#: menu.sh:754 menu.sh:772
+#: menu.sh:776 menu.sh:794
 msgid "Error"
 msgstr "错误"
 
-#: menu.sh:773
+#: menu.sh:795
 msgid "model.conf not found!"
-msgstr "model.conf 未找到!"
+msgstr "未找到 model.conf!"
 
-#: menu.sh:798
-msgid "Switch direct boot:"
-msgstr "切换直接启动:"
-
-#: menu.sh:800
-msgid "Timeout of get ip in boot:"
-msgstr "启动时获取 IP 的超时时间:"
-
-#: menu.sh:801
-msgid "Timeout of boot wait:"
-msgstr "启动超时时间:"
-
-#: menu.sh:802
-msgid "kernel switching method:"
-msgstr "内核切换的方式:"
-
-#: menu.sh:804
-msgid "Reboot on kernel panic:"
-msgstr "内核恐慌时重新启动:"
-
-#: menu.sh:806
-msgid "Set static IP"
-msgstr "设置静态 IP"
-
-#: menu.sh:807
-msgid "Set wireless account"
-msgstr "设置无线帐号"
-
-#: menu.sh:808
-msgid "Edit user config file manually"
-msgstr "手动编辑用户配置文件"
-
-#: menu.sh:809
-msgid "Edit grub.cfg file manually"
-msgstr "手动编辑 grub.cfg 文件"
-
-#: menu.sh:810
-msgid "Try to recovery a QNAP installed system"
-msgstr "尝试恢复已安装 QNAP 的系统"
-
-#: menu.sh:811
-msgid "Show disks information"
-msgstr "显示磁盘信息"
-
-#: menu.sh:812
-msgid "Format disk(s) # Without loader disk"
-msgstr "格式化磁盘(s) # 不含启动盘"
-
-#: menu.sh:813
-msgid "Save modifications of '/opt/qr'"
-msgstr "保存'/opt/qr'的修改"
-
-#: menu.sh:815
-msgid "Clone bootloader disk to another disk"
-msgstr "克隆引导盘到另一个磁盘"
-
-#: menu.sh:816
-msgid "Report bugs to the author"
-msgstr "向作者报告错误"
-
-#: menu.sh:817
-msgid "Install development tools"
-msgstr "安装开发者工具"
-
-#: menu.sh:818
-msgid "Show QR logo:"
-msgstr "显示 QR logo:"
-
-#: menu.sh:819
-msgid "Set global proxy"
-msgstr "设置全局代理"
-
-#: menu.sh:820
-msgid "Set github proxy"
-msgstr "设置 GitHub 代理"
-
-#: menu.sh:821
-msgid "Vigorously miracle"
-msgstr "大力出奇迹"
-
-#: menu.sh:824 menu.sh:836 menu.sh:848 menu.sh:868 menu.sh:891 menu.sh:915
-#: menu.sh:920 menu.sh:932 menu.sh:941 menu.sh:963 menu.sh:1064 menu.sh:1077
-#: menu.sh:1081 menu.sh:1082 menu.sh:1087 menu.sh:1091 menu.sh:1106
-#: menu.sh:1108 menu.sh:1112 menu.sh:1115 menu.sh:1130 menu.sh:1143
-#: menu.sh:1147 menu.sh:1153 menu.sh:1159 menu.sh:1165 menu.sh:1203
-#: menu.sh:1216 menu.sh:1220 menu.sh:1230 menu.sh:1235 menu.sh:1242
-#: menu.sh:1244 menu.sh:1256 menu.sh:1267 menu.sh:1289 menu.sh:1300
-#: menu.sh:1317
-msgid "Advanced"
-msgstr "高级"
-
-#: menu.sh:825
-msgid "Advanced option"
-msgstr "高级设置"
-
-#: menu.sh:837 menu.sh:849 menu.sh:869
-msgid "Choose a time(seconds)"
-msgstr "选择一个时间(秒)"
-
-#: menu.sh:879
+#: menu.sh:859
 msgid "Temporary IP: (UI will not refresh)"
 msgstr "临时 IP: (UI 不会刷新)"
 
-#: menu.sh:916
+#: menu.sh:871 menu.sh:895 menu.sh:903 menu.sh:915 menu.sh:924 menu.sh:946
+#: menu.sh:1039 menu.sh:1056 menu.sh:1060 menu.sh:1061 menu.sh:1066
+#: menu.sh:1070 menu.sh:1085 menu.sh:1087 menu.sh:1095 menu.sh:1110
+#: menu.sh:1114 menu.sh:1120 menu.sh:1126 menu.sh:1132 menu.sh:1170
+#: menu.sh:1186 menu.sh:1197 menu.sh:1256 menu.sh:1268 menu.sh:1280
+#: menu.sh:1300 menu.sh:1317 menu.sh:1360 menu.sh:1364 menu.sh:1374
+#: menu.sh:1380 menu.sh:1387 menu.sh:1389 menu.sh:1394 menu.sh:1397
+#: menu.sh:1413 menu.sh:1434
+msgid "Advanced"
+msgstr "高级"
+
+#: menu.sh:896
 msgid "Setting IP ..."
 msgstr "设置 IP ..."
 
-#: menu.sh:921
+#: menu.sh:904
 msgid "Scanning ..."
 msgstr "扫描中 ..."
 
-#: menu.sh:924
+#: menu.sh:907
 msgid "Scanned SSIDs:\\n"
 msgstr "扫描到的 SSIDs:\\n"
 
-#: menu.sh:942
+#: menu.sh:925
 msgid "Invalid SSID/PSK, retry?"
 msgstr "无效 SSID/PSK, 重试?"
 
-#: menu.sh:964
+#: menu.sh:947
 msgid "Setting ..."
 msgstr "设置中 ..."
 
-#: menu.sh:1062
+#: menu.sh:1036
 msgid "\\nTotal of ports: %s\\n"
 msgstr "\\n端口总数: %s\\n"
 
-#: menu.sh:1063
+#: menu.sh:1037
 msgid ""
 "\\nPorts with color \\Z1red\\Zn as DUMMY, color \\Z2\\Zbgreen\\Zn has drive "
 "connected."
 msgstr "\\n\\Z1红色\\Zn 为模拟端口, \\Z2\\Zb绿色\\Zn 为已驱动的物理端口."
 
-#: menu.sh:1078 menu.sh:1144
+#: menu.sh:1038 menu.sh:1057 menu.sh:1111
 msgid "No disk found!"
 msgstr "未找到磁盘!"
 
-#: menu.sh:1088
+#: menu.sh:1067
 msgid ""
 "Warning:\\nThis operation is irreversible. Please backup important data. Do "
 "you want to continue?"
 msgstr "警告:\\n该操作不可逆, 请提前备份重要数据. 是否继续?"
 
-#: menu.sh:1092
+#: menu.sh:1071
 msgid ""
 "Warning:\\nThe current hds is in raid, do you still want to format them?"
 msgstr "警告:\\n当前的硬盘处于 raid 中，是否仍要格式化?"
 
-#: menu.sh:1107
+#: menu.sh:1086
 msgid "Formatting ..."
 msgstr "格式化中 ..."
 
-#: menu.sh:1109
+#: menu.sh:1088
 msgid "Formatting is complete."
 msgstr "格式化完成."
 
-#: menu.sh:1113
-msgid ""
-"Warning:\\nDo not terminate midway, otherwise it may cause damage to the QR. "
-"Do you want to continue?"
-msgstr "警告:\\n请不要中途停止, 否则将导致 QR 引导损毁, 是否继续?"
-
-#: menu.sh:1116
-msgid ""
-"Saving ...\\n(It usually takes 5-10 minutes, please be patient and wait.)"
-msgstr "保存中 ...\\n(一般需要 5~10 分钟，请耐心等待.)"
-
-#: menu.sh:1131
-msgid "Save is complete."
-msgstr "保存完成."
-
-#: menu.sh:1148
+#: menu.sh:1115
 msgid "Choose a disk to clone to"
 msgstr "选择要克隆到的磁盘"
 
-#: menu.sh:1154
+#: menu.sh:1121
 msgid "No disk selected!"
 msgstr "未选择磁盘!"
 
-#: menu.sh:1160
+#: menu.sh:1127
 msgid "Disk %s size is less than 1GB and cannot be cloned!"
 msgstr "磁盘 %s 的大小小于 1GB，无法克隆!"
 
-#: menu.sh:1164
+#: menu.sh:1131
 msgid ""
 "Warning:\\nDisk %s will be formatted and written to the bootloader. Please "
 "confirm that important data has been backed up. \\nDo you want to continue?"
 msgstr ""
 "警告:\\n磁盘 %s 将被格式化并写入引导程序. 请确认重要数据已备份. \\n是否继续?"
 
-#: menu.sh:1204
+#: menu.sh:1171
 msgid "Cloning ..."
 msgstr "克隆中 ..."
 
-#: menu.sh:1206
+#: menu.sh:1173
 msgid ""
 "Bootloader has been cloned to disk %s, please remove the current bootloader "
 "disk!\\nReboot?"
 msgstr "引导程序已克隆到磁盘 %s, 请移除当前引导盘! \\n重启？"
 
-#: menu.sh:1217
+#: menu.sh:1187
+msgid "Please enter a proxy server url.(e.g., %s)"
+msgstr "请输入代理服务器 url.(e.g., %s)"
+
+#: menu.sh:1198
+msgid "Invalid proxy server url, continue?"
+msgstr "无效的代理服务器 url, 是否继续?"
+
+#: menu.sh:1228
+msgid "Switch direct boot:"
+msgstr "切换直接启动:"
+
+#: menu.sh:1230
+msgid "Timeout of get ip in boot:"
+msgstr "启动时获取 IP 的超时时间:"
+
+#: menu.sh:1231
+msgid "Timeout of boot wait:"
+msgstr "启动超时时间:"
+
+#: menu.sh:1232
+msgid "kernel switching method:"
+msgstr "内核切换的方式:"
+
+#: menu.sh:1234
+msgid "Reboot on kernel panic:"
+msgstr "内核恐慌时重新启动:"
+
+#: menu.sh:1236
+msgid "Custom patch script # Developer"
+msgstr "自定义补丁脚本 # 开发"
+
+#: menu.sh:1237
+msgid "Edit user config file manually"
+msgstr "手动编辑用户配置文件"
+
+#: menu.sh:1238
+msgid "Edit grub.cfg file manually"
+msgstr "手动编辑 grub.cfg 文件"
+
+#: menu.sh:1240
+msgid "Set static IP"
+msgstr "设置静态 IP"
+
+#: menu.sh:1241
+msgid "Set wireless account"
+msgstr "设置无线帐号"
+
+#: menu.sh:1242
+msgid "Show disks information"
+msgstr "显示磁盘信息"
+
+#: menu.sh:1243
+msgid "Format disk(s) # Without loader disk"
+msgstr "格式化磁盘(s) # 不含启动盘"
+
+#: menu.sh:1244
+msgid "Try to recovery a QNAP installed system"
+msgstr "尝试恢复已安装的 QNAP 系统"
+
+#: menu.sh:1245
+msgid "Clone bootloader disk to another disk"
+msgstr "克隆引导盘到另一个磁盘"
+
+#: menu.sh:1246
+msgid "Report bugs to the author"
+msgstr "向作者报告错误"
+
+#: menu.sh:1247
+msgid "Install development tools"
+msgstr "安装开发者工具"
+
+#: menu.sh:1248
+msgid "Save modifications of '/opt/qr'"
+msgstr "保存 '/opt/qr' 的修改"
+
+#: menu.sh:1250
+msgid "Show QR logo:"
+msgstr "显示 QR logo:"
+
+#: menu.sh:1251
+msgid "Set global proxy"
+msgstr "设置全局代理"
+
+#: menu.sh:1252
+msgid "Set github proxy"
+msgstr "设置 GitHub 代理"
+
+#: menu.sh:1253
+msgid "Vigorously miracle"
+msgstr "大力出奇迹"
+
+#: menu.sh:1257
+msgid "Advanced option"
+msgstr "高级设置"
+
+#: menu.sh:1269 menu.sh:1281 menu.sh:1301
+msgid "Choose a time(seconds)"
+msgstr "选择一个时间(秒)"
+
+#: menu.sh:1313
+msgid "This option is only informative.\\n\\n"
+msgstr "此选项仅为提示.\\n\\n"
+
+#: menu.sh:1314
+msgid "This program reserves an interface for ramdisk custom patch scripts.\\n"
+msgstr "此程序为 ramdisk 自定义补丁脚本保留了一个接口.\\n"
+
+#: menu.sh:1315
+msgid "Call timing: called before ramdisk packaging.\\n"
+msgstr "调用时机: 在 ramdisk 打包前调用.\\n"
+
+#: menu.sh:1316
+msgid "Location: /mnt/p3/scripts/*.sh\\n"
+msgstr "位置: /mnt/p3/scripts/*.sh\\n"
+
+#: menu.sh:1361
 msgid ""
 "Please via %s to download the logs,\\nAnd go to github to create an issue "
 "and upload the logs."
 msgstr "请通过 %s 下载日志 logs,\\n并前往 github 创建问题并上传日志 logs."
 
-#: menu.sh:1221
+#: menu.sh:1365
 msgid "Please go to github to create an issue and upload the logs."
 msgstr "请前往 github 创建问题并上传日志 logs."
 
-#: menu.sh:1225
+#: menu.sh:1369
 msgid "\\Z1No logs found!\\Zn\\n\\n"
 msgstr "\\Z1日志 logs 未找到!\\Zn\\n\\n"
 
-#: menu.sh:1226
+#: menu.sh:1370
 msgid "Please do as follows:\\n"
 msgstr "请按如下操作:\\n"
 
-#: menu.sh:1227
+#: menu.sh:1371
 msgid " 1. Add dbgutils in addons and rebuild.\\n"
 msgstr " 1. 在插件中添加 dbgutils 并重新编译.\\n"
 
-#: menu.sh:1228
+#: menu.sh:1372
 msgid " 2. Wait 10 minutes after booting.\\n"
 msgstr " 2. 启动后等待10分钟.\\n"
 
-#: menu.sh:1229
+#: menu.sh:1373
 msgid " 3. Reboot into QR and go to this option.\\n"
 msgstr " 3. 重启到 QR 并回到该选项.\\n"
 
-#: menu.sh:1236
+#: menu.sh:1381
 msgid ""
 "This option only installs opkg package management, allowing you to install "
 "more tools for use and debugging. Do you want to continue?"
 msgstr ""
 "该选项仅安装 opkg 包管理工具, 使你能够安装更多的工具以供使用和调试, 是否继续?"
 
-#: menu.sh:1243
+#: menu.sh:1388
 msgid "opkg installing ..."
 msgstr "opkg 安装中 ..."
 
-#: menu.sh:1245
+#: menu.sh:1390
 msgid ""
 "opkg install is complete. Please reconnect to ssh/web, or execute 'source ~/."
 "bashrc'"
 msgstr "opkg 安装完成. 请重新链接 ssh/web, 或者执行 'source ~/.bashrc'"
 
-#: menu.sh:1257
-msgid "Please enter a proxy server url.(e.g., http://192.168.1.1:7981/)"
-msgstr "请输入代理服务器 url.(e.g., http://192.168.1.1:7981/)"
-
-#: menu.sh:1268 menu.sh:1301
-msgid "Invalid proxy server url, continue?"
-msgstr "无效的代理服务器 url, 是否继续?"
-
-#: menu.sh:1290
-msgid "Please enter a proxy server url.(e.g., https://mirror.ghproxy.com/)"
-msgstr "请输入代理服务器 url.(e.g., https://mirror.ghproxy.com/)"
-
-#: menu.sh:1315
-msgid "It is expected that all restrictions on QNAP will be lifted,\\n"
-msgstr "预计将解除QNAP一切限制,\\n"
-
-#: menu.sh:1316
+#: menu.sh:1395
 msgid ""
-"But since upgrading is not supported, I don not want to implement it for the "
-"time being.\\n"
-msgstr "但由于不支持升级, 暂时不想实现.\\n"
+"Warning:\\nDo not terminate midway, otherwise it may cause damage to the QR. "
+"Do you want to continue?"
+msgstr "警告:\\n请不要中途停止, 否则将导致 QR 引导损毁, 是否继续?"
 
-#: menu.sh:1377
+#: menu.sh:1398
+msgid ""
+"Saving ...\\n(It usually takes 5-10 minutes, please be patient and wait.)"
+msgstr "保存中 ...\\n(一般需要 5~10 分钟，请耐心等待.)"
+
+#: menu.sh:1414
+msgid "Save is complete."
+msgstr "保存完成."
+
+#: menu.sh:1446
 msgid "Alert"
 msgstr "警告"
 
-#: menu.sh:1378
+#: menu.sh:1447
 msgid "Config changed, would you like to rebuild the loader?"
 msgstr "配置已更改, 是否重新编译引导?"
 
-#: menu.sh:1395 menu.sh:1752
+#: menu.sh:1464 menu.sh:1948
 msgid "Choose a language"
 msgstr "选择语言"
 
-#: menu.sh:1410
+#: menu.sh:1479
 msgid "Choose a layout"
 msgstr "选择布局"
 
-#: menu.sh:1422
+#: menu.sh:1491
 msgid "Choice a keymap"
 msgstr "选择键盘映射"
 
-#: menu.sh:1441 menu.sh:1494 menu.sh:1545 menu.sh:1608 menu.sh:1613
-#: menu.sh:1618 menu.sh:1625 menu.sh:1633 menu.sh:1641
+#: menu.sh:1510 menu.sh:1587 menu.sh:1684 menu.sh:1729
 msgid "Update %s"
 msgstr "更新 %s"
 
-#: menu.sh:1444
+#: menu.sh:1511
 msgid "Checking last version ..."
 msgstr "检测新版本中 ..."
 
-#: menu.sh:1455 menu.sh:1458
+#: menu.sh:1527
 msgid "Error checking new version.\\nError: TAG is %s"
 msgstr "检测新版本错误.\\nError: TAG is %s"
 
-#: menu.sh:1465
+#: menu.sh:1540
 msgid "No new version."
 msgstr "没有新版本."
 
-#: menu.sh:1469
-msgid "No new version. Actual version is %s\\nForce update?"
-msgstr "没有新版本. 实际版本为 %s\\n强制更新?"
+#: menu.sh:1544
+msgid "Actual version is %s\\nForce update?"
+msgstr "实际版本为 %s\\n强制更新?"
 
-#: menu.sh:1478
+#: menu.sh:1566
 msgid "Downloading ..."
 msgstr "下载中 ..."
 
-#: menu.sh:1482 menu.sh:1485
+#: menu.sh:1569
 msgid "Error downloading new version.\\nError: %d:%d"
 msgstr "下载新版本错误.\\nError: %d:%d"
 
-#: menu.sh:1496 menu.sh:1547
-msgid "Extracting last version"
-msgstr "解压新版本"
+#: menu.sh:1587 menu.sh:1671 menu.sh:1784 menu.sh:1809
+msgid "QR"
+msgstr "QR"
 
-#: menu.sh:1500
-msgid "Error extracting update file"
-msgstr "更新文件解压错误"
+#: menu.sh:1588 menu.sh:1685 menu.sh:1730
+msgid "Extracting update file ..."
+msgstr "解压更新文件 ..."
 
-#: menu.sh:1507
+#: menu.sh:1599 menu.sh:1696 menu.sh:1741
+msgid "Error extracting update file."
+msgstr "更新文件解压错误."
+
+#: menu.sh:1611
 msgid "Checksum do not match!"
 msgstr "Checksum 不匹配!"
 
-#: menu.sh:1516
+#: menu.sh:1625
 msgid ""
 "The current version does not support upgrading to the latest update.zip. "
 "Please remake the bootloader disk!"
 msgstr "当前版本不支持最新的 update.zip 升级, 请重新制作引导盘!"
 
-#: menu.sh:1521
+#: menu.sh:1635
 msgid "Installing new files ..."
 msgstr "安装更新中 ..."
 
-#: menu.sh:1538
-msgid "QR updated with success to %s!\\nReboot?"
-msgstr "QR 更新成功 %s!\\n重启?"
-
-#: menu.sh:1553
-msgid "Installing new %s ..."
-msgstr "安装新 %s 中 ..."
-
-#: menu.sh:1579 menu.sh:1582
+#: menu.sh:1671 menu.sh:1714 menu.sh:1764
 msgid "%s updated with success!"
 msgstr "%s 更新成功!"
 
-#: menu.sh:1594
-msgid "Update all"
-msgstr "更新全部"
+#: menu.sh:1671
+msgid "Reboot?"
+msgstr "重启?"
 
-#: menu.sh:1595
-msgid "Update QR"
-msgstr "更新 QR"
-
-#: menu.sh:1596
-msgid "Update addons"
-msgstr "更新插件"
-
-#: menu.sh:1597
-msgid "Update modules"
-msgstr "更新模块"
-
-#: menu.sh:1598
-msgid "Local upload"
-msgstr "本地上传"
-
-#: menu.sh:1599
-msgid "Pre Release:"
-msgstr "预发布:"
-
-#: menu.sh:1602 menu.sh:1653 menu.sh:1662 menu.sh:1679 menu.sh:1695
+#: menu.sh:1783 menu.sh:1784 menu.sh:1785 menu.sh:1786 menu.sh:1792
+#: menu.sh:1815 menu.sh:1826 menu.sh:1840 menu.sh:1849 menu.sh:1866
+#: menu.sh:1879
 msgid "Update"
 msgstr "更新"
 
-#: menu.sh:1603
+#: menu.sh:1783 menu.sh:1803
+msgid "All"
+msgstr "全部"
+
+#: menu.sh:1787
+msgid "Local upload"
+msgstr "本地上传"
+
+#: menu.sh:1788
+msgid "Pre Release:"
+msgstr "预发布:"
+
+#: menu.sh:1793
 msgid ""
-"Manually uploading update.zip,addons.zip,modules.zip to /tmp/ will skip the "
-"download."
-msgstr "手动上传 update.zip,addons.zip,modules.zip 到 /tmp/ 将跳过下载."
+"Manually uploading update*.zip,addons*.zip,modules*.zip to /tmp/ will skip "
+"the download."
+msgstr "手动上传 update*.zip,addons*.zip,modules*.zip 到 /tmp/ 将跳过下载."
 
-#: menu.sh:1608 menu.sh:1633
-msgid "addons"
-msgstr "插件"
+#: menu.sh:1816 menu.sh:1827
+msgid "No longer supports update %s separately. Please choose to update All/QR"
+msgstr "不再支持单独更新 %s. 请选择更新全部/QR"
 
-#: menu.sh:1613 menu.sh:1641
-msgid "modules"
-msgstr "模块"
-
-#: menu.sh:1618 menu.sh:1625
-msgid "QR"
-msgstr "QR"
-
-#: menu.sh:1652
+#: menu.sh:1839
 msgid ""
-"Or upload update.zip, addons.zip, modules.zip to /tmp/ via DUFS will skip "
-"the download.\\n"
-msgstr ""
-"或者通过 DUFS 上传 update.zip, addons.zip, modules.zip 到 /tmp/ 将跳过下载."
-"\\n"
+"Manually uploading update*.zip, addons*.zip, modules*.zip to /tmp/ will skip "
+"the download."
+msgstr "手动上传 update*.zip,addons*.zip,modules*.zip 到 /tmp/ 将跳过下载."
 
-#: menu.sh:1658
+#: menu.sh:1845
 msgid ""
 "Please keep the attachment name consistent with the attachment name on "
 "Github.\\n"
 msgstr "请保持附件名称与 github 上附件名称一致.\\n"
 
-#: menu.sh:1659
+#: menu.sh:1846
 msgid "Upload update*.zip will update QR.\\n"
 msgstr "上传 update*.zip 将更新 QR.\\n"
 
-#: menu.sh:1660
+#: menu.sh:1847
 msgid "Upload addons*.zip will update Addons.\\n"
 msgstr "上传 addons*.zip 将更新 插件.\\n"
 
-#: menu.sh:1661
+#: menu.sh:1848
 msgid "Upload modules*.zip will update Modules.\\n"
 msgstr "上传 modules*.zip 将更新 模块.\\n"
 
-#: menu.sh:1712
+#: menu.sh:1898
 msgid "This person is very lazy and hasn't written anything."
 msgstr "这个人很懒, 什么也没有写."
 
-#: menu.sh:1733
+#: menu.sh:1928
 msgid "Choose a model"
 msgstr "选择型号"
 
-#: menu.sh:1737
+#: menu.sh:1933
 msgid "Addons menu"
 msgstr "插件"
 
-#: menu.sh:1738
+#: menu.sh:1934
 msgid "Modules menu"
 msgstr "模块"
 
-#: menu.sh:1739
+#: menu.sh:1935
 msgid "Cmdline menu"
 msgstr "设置 Cmdline"
 
-#: menu.sh:1742
+#: menu.sh:1938
 msgid "Advanced menu"
 msgstr "高级设置"
 
-#: menu.sh:1745
+#: menu.sh:1941
 msgid "Build the loader"
 msgstr "编译引导"
 
-#: menu.sh:1749
+#: menu.sh:1945
 msgid "Edit model.conf"
-msgstr "编辑配置"
+msgstr "编辑 model.conf"
 
-#: menu.sh:1750
+#: menu.sh:1946
 msgid "Boot the loader"
 msgstr "启动"
 
-#: menu.sh:1753
+#: menu.sh:1949
 msgid "Choose a keymap"
 msgstr "选择键盘"
 
-#: menu.sh:1755
+#: menu.sh:1951
 msgid "Clean disk cache"
 msgstr "清除磁盘缓存"
 
-#: menu.sh:1757
+#: menu.sh:1953
 msgid "Update menu"
 msgstr "更新"
 
-#: menu.sh:1758
+#: menu.sh:1954
 msgid "Notepad"
 msgstr "备注"
 
-#: menu.sh:1826
+#: menu.sh:2026
 msgid "Choose a action"
 msgstr "选择动作"
 
-#: menu.sh:1827
+#: menu.sh:2027
 msgid "Poweroff"
 msgstr "关机"
 
-#: menu.sh:1828
+#: menu.sh:2028
 msgid "Reboot"
 msgstr "重启"
 
-#: menu.sh:1829
+#: menu.sh:2029
 msgid "Reboot to QR"
 msgstr "重启到 QR"
 
-#: menu.sh:1830
+#: menu.sh:2030
 msgid "Back to shell"
 msgstr "退出到 shell"
 
-#: menu.sh:1856
+#: menu.sh:2056
 msgid "Call \\033[1;32mmenu.sh\\033[0m to return to menu"
 msgstr "执行 \\033[1;32mmenu.sh\\033[0m 重新进入设置菜单"
 
-#: patch.sh:14
-msgid "Extracting rd ..."
-msgstr "解压 rd ..."
+#: patch.sh:13
+msgid "Patching ."
+msgstr "Patching ."
 
-#: patch.sh:31 patch.sh:204 patch.sh:249 patch.sh:277
-msgid "OK!\\n"
-msgstr "OK!\\n"
+#~ msgid "Extracting rd ..."
+#~ msgstr "解压 rd 中 ..."
 
-#: patch.sh:48
-msgid "Patching model.conf ..."
-msgstr "Patching 配置文件 ..."
+#~ msgid "OK!"
+#~ msgstr "OK!"
 
-#: patch.sh:221
-msgid "Patching addons ..."
-msgstr "Patching 插件 ..."
+#~ msgid "Patching model.conf ..."
+#~ msgstr "Patching model.conf 中 ..."
 
-#: patch.sh:251
-msgid "Patching modules ..."
-msgstr "Patching 模块 ..."
-
-#~ msgid "Show SATA(s) # ports and drives"
-#~ msgstr "显示 SATA(s) # 端口和驱动器"
-
-#~ msgid "Saving ..."
-#~ msgstr "保存中 ..."
+#~ msgid "Patching modules ..."
+#~ msgstr "Patching 模块中 ..."

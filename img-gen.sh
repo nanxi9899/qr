@@ -23,14 +23,13 @@ sudo mount ${LOOPX}p1 "/tmp/files/p1"
 sudo mount ${LOOPX}p8 "/tmp/files/p8"
 
 echo "Get Buildroot"
-[ ! -f "br/bzImage-qr" -o ! -f "br/initrd-qr" ] && getBuildroot "br" "latest"
-[ ! -f "br/bzImage-qr" -o ! -f "br/initrd-qr" ] && return 1
+[ ! -f "/tmp/files/p8/bzImage-qr" -o ! -f "/tmp/files/p8/initrd-qr" ] && getBuildroot "/tmp/files/p8" true
+[ ! -f "/tmp/files/p8/bzImage-qr" -o ! -f "/tmp/files/p8/initrd-qr" ] && return 1
 
 read -p "Press enter to continue"
 
 echo "Repack initrd"
-sudo cp -f "br/bzImage-qr" "/tmp/files/p8/bzImage-qr"
-repackInitrd "br/initrd-qr" "files/initrd" "/tmp/files/p8/initrd-qr"
+repackInitrd "/tmp/files/p8/initrd-qr" "files/initrd"
 
 echo "Copying files"
 sudo cp -Rf "files/p1/"* "/tmp/files/p1"
@@ -55,9 +54,8 @@ while read F; do
     (cd $(dirname "/tmp/${F}") && sha256sum $(basename "/tmp/${F}")) >>sha256sum
     zip -9j update.zip "/tmp/${F}"
   fi
-done < <(yq '.replace | explode(.) | to_entries | map([.key])[] | .[]' update-list.yml)
+done <<<$(yq '.replace | explode(.) | to_entries | map([.key])[] | .[]' update-list.yml)
 zip -9j update.zip sha256sum
-
 
 echo "Unmount image file"
 sudo umount "/tmp/files/p1"

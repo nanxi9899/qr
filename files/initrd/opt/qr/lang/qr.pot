@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-01-21 06:01+0800\n"
+"POT-Creation-Date: 2024-03-14 05:14+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Loader is not init!"
 msgstr ""
 
-#: boot.sh:10 init.sh:98
+#: boot.sh:10 init.sh:105
 msgid "Loader is not configured!"
 msgstr ""
 
@@ -29,11 +29,11 @@ msgstr ""
 msgid "Welcome to %s"
 msgstr ""
 
-#: boot.sh:35
+#: boot.sh:34
 msgid "QNAP initrd changed"
 msgstr ""
 
-#: boot.sh:38
+#: boot.sh:37
 msgid ""
 "initrd not patched,\\nPlease upgrade the bootloader version and try again."
 "\\nPatch error:\\n"
@@ -65,63 +65,67 @@ msgid ""
 "for the bootloader disk."
 msgstr ""
 
-#: boot.sh:100
+#: boot.sh:104
 msgid "Cmdline:\\n"
 msgstr ""
 
-#: boot.sh:106
+#: boot.sh:110
 msgid "Reboot to boot directly in QNAP"
 msgstr ""
 
-#: boot.sh:112 init.sh:111
+#: boot.sh:116 init.sh:118
 msgid "Detected %s network cards."
 msgstr ""
 
-#: boot.sh:113 init.sh:112
+#: boot.sh:117 init.sh:119
 msgid "Checking Connect."
 msgstr ""
 
-#: boot.sh:133
-msgid "Waiting IP.(For reference only)"
+#: boot.sh:129 init.sh:129
+msgid "connected."
 msgstr ""
 
-#: boot.sh:140 init.sh:137
+#: boot.sh:136 init.sh:136
+msgid "Waiting IP."
+msgstr ""
+
+#: boot.sh:143 init.sh:143
 msgid "DOWN"
 msgstr ""
 
-#: boot.sh:144 init.sh:141
+#: boot.sh:147 init.sh:147
 msgid "NOT CONNECTED"
 msgstr ""
 
-#: boot.sh:148 init.sh:145
+#: boot.sh:151 init.sh:151
 msgid "TIMEOUT (Please check the IP on the router.)"
 msgstr ""
 
-#: boot.sh:154
+#: boot.sh:157
 msgid "Access \\033[1;34mhttp://%s/\\033[0m to connect the QNAP via web."
 msgstr ""
 
-#: boot.sh:166
+#: boot.sh:169
 msgid "%2ds (Changing access(ssh/web) status will interrupt boot)"
 msgstr ""
 
-#: boot.sh:170
+#: boot.sh:173
 msgid "access(ssh/web) status has changed and booting is interrupted."
 msgstr ""
 
-#: boot.sh:180
+#: boot.sh:183
 msgid "Loading QNAP kernel..."
 msgstr ""
 
-#: boot.sh:193
+#: boot.sh:196
 msgid "Warning, running kexec with --noefi param, strange things will happen!!"
 msgstr ""
 
-#: boot.sh:198
+#: boot.sh:201
 msgid "Booting ..."
 msgstr ""
 
-#: boot.sh:200
+#: boot.sh:203
 msgid ""
 "[This interface will not be operational. Please wait a few minutes.\\nFind "
 "QNAP via Qfinder Pro and connect.]"
@@ -131,938 +135,922 @@ msgstr ""
 msgid "Network devices not found!"
 msgstr ""
 
-#: init.sh:75
+#: init.sh:81
 msgid "Loader disk neither USB or SATA/SCSI/NVME/MMC DoM"
 msgstr ""
 
-#: init.sh:83
+#: init.sh:90
 msgid "Loader disk:"
 msgstr ""
 
-#: init.sh:91
+#: init.sh:98
 msgid "Loading keymap"
 msgstr ""
 
-#: init.sh:101
+#: init.sh:108
 msgid "User requested edit settings."
 msgstr ""
 
-#: init.sh:130
-msgid "Waiting IP."
-msgstr ""
-
-#: init.sh:151
+#: init.sh:157
 msgid ""
 "Access \\033[1;34mhttp://%s:7681\\033[0m to configure the loader via web "
 "terminal."
 msgstr ""
 
-#: init.sh:161
+#: init.sh:167
 msgid "Call \\033[1;32mmenu.sh\\033[0m to configure loader"
 msgstr ""
 
-#: init.sh:163
+#: init.sh:169
 msgid "User config is on"
 msgstr ""
 
-#: init.sh:164
+#: init.sh:170
 msgid "TTYD: \\033[1;34mhttp://qr:7681/\\033[0m"
 msgstr ""
 
-#: init.sh:165
+#: init.sh:171
 msgid "DUFS: \\033[1;34mhttp://qr:7304/\\033[0m"
 msgstr ""
 
-#: init.sh:166
+#: init.sh:172
 msgid "TTYD&DUFS: \\033[1;34mhttp://qr:80/\\033[0m"
 msgstr ""
 
-#: init.sh:168
-msgid "Default SSH Root password is"
+#: init.sh:174
+msgid "Default SSH \\033[1;31mroot\\033[0m password is"
 msgstr ""
 
-#: init.sh:182
+#: init.sh:188
 msgid ""
 "You have less than 4GB of RAM, if errors occur in loader creation, please "
 "increase the amount of memory."
 msgstr ""
 
-#: menu.sh:91 menu.sh:143
+#: menu.sh:92 menu.sh:99 menu.sh:112
 msgid "Model"
 msgstr ""
 
-#: menu.sh:92
-msgid "Getting models"
+#: menu.sh:93
+msgid "Getting models ..."
 msgstr ""
 
-#: menu.sh:100
+#: menu.sh:98 menu.sh:111 menu.sh:162
+msgid "Network error, please check the network connection and try again."
+msgstr ""
+
+#: menu.sh:119
 msgid "Choose the model"
 msgstr ""
 
-#: menu.sh:144
-msgid "Getting versions"
-msgstr ""
-
-#: menu.sh:147 menu.sh:1735
-msgid "Choose a version"
-msgstr ""
-
-#: menu.sh:157
-msgid "Product Version"
+#: menu.sh:157 menu.sh:163 menu.sh:170 menu.sh:186
+msgid "Version"
 msgstr ""
 
 #: menu.sh:158
+msgid "Getting versions ..."
+msgstr ""
+
+#: menu.sh:169
+msgid "No available versions to choose, please rechoose another model."
+msgstr ""
+
+#: menu.sh:176 menu.sh:1930
+msgid "Choose a version"
+msgstr ""
+
+#: menu.sh:187
 msgid ""
 "The current version has been set to %s. Do you want to reset the version?"
 msgstr ""
 
-#: menu.sh:203 menu.sh:220 menu.sh:225 menu.sh:231 menu.sh:242 menu.sh:250
-#: menu.sh:273 menu.sh:280 menu.sh:284 menu.sh:298 menu.sh:302 menu.sh:310
-#: menu.sh:313
+#: menu.sh:211 menu.sh:1931
+msgid "Parse img"
+msgstr ""
+
+#: menu.sh:212 menu.sh:1096
+msgid "This function has not yet been implemented, so stay tuned!"
+msgstr ""
+
+#: menu.sh:240 menu.sh:257 menu.sh:262 menu.sh:268 menu.sh:279 menu.sh:287
+#: menu.sh:310 menu.sh:317 menu.sh:321 menu.sh:335 menu.sh:339 menu.sh:347
+#: menu.sh:350 menu.sh:1684 menu.sh:1714 menu.sh:1785 menu.sh:1816 menu.sh:1820
 msgid "Addons"
 msgstr ""
 
-#: menu.sh:204 menu.sh:342 menu.sh:496 menu.sh:1762
+#: menu.sh:241 menu.sh:379 menu.sh:533 menu.sh:1958
 msgid "Choose a option"
 msgstr ""
 
-#: menu.sh:205
+#: menu.sh:242
 msgid "Add an addon"
 msgstr ""
 
-#: menu.sh:206
+#: menu.sh:243
 msgid "Delete addons"
 msgstr ""
 
-#: menu.sh:207
+#: menu.sh:244
 msgid "Show all addons"
 msgstr ""
 
-#: menu.sh:208
+#: menu.sh:245
 msgid "Upload a external addon"
 msgstr ""
 
-#: menu.sh:209 menu.sh:348 menu.sh:494 menu.sh:822 menu.sh:1600 menu.sh:1759
-#: menu.sh:1831
+#: menu.sh:246 menu.sh:385 menu.sh:531 menu.sh:1254 menu.sh:1789 menu.sh:1955
+#: menu.sh:2031
 msgid "Exit"
 msgstr ""
 
-#: menu.sh:221
+#: menu.sh:258
 msgid "No available addons to add"
 msgstr ""
 
-#: menu.sh:226
+#: menu.sh:263
 msgid "Select an addon"
 msgstr ""
 
-#: menu.sh:232
+#: menu.sh:269
 msgid "Type a optional params to addon"
 msgstr ""
 
-#: menu.sh:243
+#: menu.sh:280
 msgid "No user addons to remove"
 msgstr ""
 
-#: menu.sh:251
+#: menu.sh:288
 msgid "Select addon to remove"
 msgstr ""
 
-#: menu.sh:264
+#: menu.sh:301
 msgid ""
 "Name with color \"\\Z4blue\\Zn\" have been added, with color \"black\" are "
 "not added.\\n\\n"
 msgstr ""
 
-#: menu.sh:279 menu.sh:420 menu.sh:1651
+#: menu.sh:316 menu.sh:457 menu.sh:1838
 msgid ""
 "This feature is only available when accessed via ssh (Requires a terminal "
 "that supports ZModem protocol).\\n"
 msgstr ""
 
-#: menu.sh:285
+#: menu.sh:322
 msgid "Please upload the *.addons file."
 msgstr ""
 
-#: menu.sh:299 menu.sh:455 menu.sh:1680 menu.sh:1696
+#: menu.sh:336 menu.sh:492 menu.sh:1867 menu.sh:1880
 msgid "Not a valid file, please try again!"
 msgstr ""
 
-#: menu.sh:303
+#: menu.sh:340
 msgid "The addon already exists. Do you want to overwrite it?"
 msgstr ""
 
-#: menu.sh:311
+#: menu.sh:348
 msgid "Addon '%s' added to loader, Please enable it in 'Add an addon' menu."
 msgstr ""
 
-#: menu.sh:314
+#: menu.sh:351
 msgid "File format not recognized!"
 msgstr ""
 
-#: menu.sh:341 menu.sh:354 menu.sh:367 menu.sh:404 menu.sh:421 menu.sh:431
-#: menu.sh:434 menu.sh:450 menu.sh:454
+#: menu.sh:378 menu.sh:391 menu.sh:404 menu.sh:441 menu.sh:458 menu.sh:468
+#: menu.sh:471 menu.sh:487 menu.sh:491 menu.sh:1729 menu.sh:1764 menu.sh:1786
+#: menu.sh:1827 menu.sh:1831
 msgid "Modules"
 msgstr ""
 
-#: menu.sh:343
+#: menu.sh:380
 msgid "Show/Select modules"
 msgstr ""
 
-#: menu.sh:344
+#: menu.sh:381
 msgid "Select loaded modules"
 msgstr ""
 
-#: menu.sh:345
+#: menu.sh:382
 msgid "Upload a external module"
 msgstr ""
 
-#: menu.sh:346
+#: menu.sh:383
 msgid "Priority use of official drivers:"
 msgstr ""
 
-#: menu.sh:347
-msgid "Edit modules that need to be copied to DSM"
+#: menu.sh:384
+msgid "Edit modules that need to be copied to QNAP"
 msgstr ""
 
-#: menu.sh:355
+#: menu.sh:392
 msgid "Reading modules ..."
 msgstr ""
 
-#: menu.sh:368
+#: menu.sh:405
 msgid "Select all"
 msgstr ""
 
-#: menu.sh:369
+#: menu.sh:406
 msgid "Deselect all"
 msgstr ""
 
-#: menu.sh:370
+#: menu.sh:407
 msgid "Select modules to include"
 msgstr ""
 
-#: menu.sh:405
+#: menu.sh:442
 msgid "Selecting loaded modules"
 msgstr ""
 
-#: menu.sh:426
+#: menu.sh:463
 msgid ""
 "This function is experimental and dangerous. If you don't know much, please "
 "exit.\\n"
 msgstr ""
 
-#: menu.sh:427
+#: menu.sh:464
 msgid ""
 "The imported .ko of this function will be implanted into the corresponding "
 "arch's modules package, which will affect all models of the arch.\\n"
 msgstr ""
 
-#: menu.sh:428
+#: menu.sh:465
 msgid ""
 "This program will not determine the availability of imported modules or even "
 "make type judgments, as please double check if it is correct.\\n"
 msgstr ""
 
-#: menu.sh:429
+#: menu.sh:466
 msgid ""
 "If you want to remove it, please go to the \"Update Menu\" -> \"Update "
 "modules\" to forcibly update the modules. All imports will be reset.\\n"
 msgstr ""
 
-#: menu.sh:430
+#: menu.sh:467
 msgid "Do you want to continue?"
 msgstr ""
 
-#: menu.sh:435
+#: menu.sh:472
 msgid "Please upload the *.ko file."
 msgstr ""
 
-#: menu.sh:451
+#: menu.sh:488
 msgid "Module '%s' added to %s-%s"
 msgstr ""
 
-#: menu.sh:469 menu.sh:777 menu.sh:1335 menu.sh:1342 menu.sh:1365
+#: menu.sh:506 menu.sh:799 menu.sh:817 menu.sh:824 menu.sh:847
 msgid "Edit with caution"
 msgstr ""
 
-#: menu.sh:489
+#: menu.sh:526
 msgid "Add/Edit a cmdline item"
 msgstr ""
 
-#: menu.sh:490
+#: menu.sh:527
 msgid "Show/Delete cmdline items"
 msgstr ""
 
-#: menu.sh:492
+#: menu.sh:529
 msgid "Define SN"
 msgstr ""
 
-#: menu.sh:495 menu.sh:514 menu.sh:523 menu.sh:547 menu.sh:555 menu.sh:570
-#: menu.sh:579
+#: menu.sh:532 menu.sh:550 menu.sh:559 menu.sh:583 menu.sh:591 menu.sh:606
+#: menu.sh:615
 msgid "Cmdline"
 msgstr ""
 
-#: menu.sh:502
+#: menu.sh:539
 msgid "Commonly used cmdlines:\\n"
 msgstr ""
 
-#: menu.sh:503
+#: menu.sh:540
 msgid " * \\Z4init_debug=yes\\Zn\\n    enter init debug mode.\\n"
 msgstr ""
 
-#: menu.sh:505
+#: menu.sh:541
 msgid ""
 " * \\Z4disable_mtrr_trim=\\Zn\\n    disables kernel trim any uncacheable "
 "memory out.\\n"
 msgstr ""
 
-#: menu.sh:506
+#: menu.sh:542
 msgid ""
 " * \\Z4intel_idle.max_cstate=1\\Zn\\n    Set the maximum C-state depth "
 "allowed by the intel_idle driver.\\n"
 msgstr ""
 
-#: menu.sh:507
+#: menu.sh:543
 msgid ""
 " * \\Z4pcie_port_pm=off\\Zn\\n    Turn off the power management of the PCIe "
 "port.\\n"
 msgstr ""
 
-#: menu.sh:508
+#: menu.sh:544
 msgid " * \\Z4libata.force=noncq\\Zn\\n    Disable NCQ for all SATA ports.\\n"
 msgstr ""
 
-#: menu.sh:509
+#: menu.sh:545
 msgid ""
 " * \\Z4i915.enable_guc=2\\Zn\\n    Enable the GuC firmware on Intel graphics "
 "hardware.(value: 1,2 or 3)\\n"
 msgstr ""
 
-#: menu.sh:510
+#: menu.sh:546
 msgid ""
 " * \\Z4i915.max_vfs=7\\Zn\\n     Set the maximum number of virtual functions "
 "(VFs) that can be created for Intel graphics hardware.\\n"
 msgstr ""
 
-#: menu.sh:511
+#: menu.sh:547
 msgid "\\nEnter the parameter name and value you need to add.\\n"
 msgstr ""
 
-#: menu.sh:524
+#: menu.sh:560
 msgid "Invalid parameter name, retry?"
 msgstr ""
 
-#: menu.sh:548
+#: menu.sh:584
 msgid "No user cmdline to remove"
 msgstr ""
 
-#: menu.sh:556
+#: menu.sh:592
 msgid "Select cmdline to remove"
 msgstr ""
 
-#: menu.sh:567
+#: menu.sh:603
 msgid "Note: The SN must be 10 characters long.\\n"
 msgstr ""
 
-#: menu.sh:571
+#: menu.sh:607
 msgid "Random"
 msgstr ""
 
-#: menu.sh:580
+#: menu.sh:616
 msgid "Invalid SN, retry?"
 msgstr ""
 
-#: menu.sh:619
+#: menu.sh:651
 msgid "%s cached."
 msgstr ""
 
-#: menu.sh:623
+#: menu.sh:655
 msgid "Cleaning cache ..."
 msgstr ""
 
-#: menu.sh:629
+#: menu.sh:661
 msgid "Downloading %s ..."
 msgstr ""
 
-#: menu.sh:640
+#: menu.sh:674
 msgid "Check internet or cache disk space.\\nError: %d:%d"
 msgstr ""
 
-#: menu.sh:646
+#: menu.sh:680
 msgid "Checking hash of %s: "
 msgstr ""
 
-#: menu.sh:649
+#: menu.sh:683
 msgid ""
 "md5 hash of zip not match, Please reget zip data from the version menu and "
 "try again!"
 msgstr ""
 
-#: menu.sh:652 menu.sh:663 menu.sh:671 menu.sh:687 menu.sh:693 menu.sh:703
+#: menu.sh:686 menu.sh:694 menu.sh:701 menu.sh:716 menu.sh:722 menu.sh:732
 msgid "OK"
 msgstr ""
 
-#: menu.sh:656
+#: menu.sh:688
 msgid "Extracting zip ..."
 msgstr ""
 
-#: menu.sh:664
+#: menu.sh:695
 msgid "Encrypting img ..."
 msgstr ""
 
-#: menu.sh:679
+#: menu.sh:709
 msgid "Extracting tgz ..."
 msgstr ""
 
-#: menu.sh:688
+#: menu.sh:717
 msgid "Setting hash: "
 msgstr ""
 
-#: menu.sh:695
+#: menu.sh:724
 msgid "Copying files: "
 msgstr ""
 
-#: menu.sh:727
-msgid "Addon %s not found!"
-msgstr ""
-
-#: menu.sh:743
+#: menu.sh:762
 msgid ""
 "Do not patched,\\nPlease upgrade the bootloader version and try again."
 "\\nPatch error:\\n"
 msgstr ""
 
-#: menu.sh:748
+#: menu.sh:767
+msgid "Cleaning ..."
+msgstr ""
+
+#: menu.sh:770
 msgid "Ready!"
 msgstr ""
 
-#: menu.sh:751 menu.sh:1761
+#: menu.sh:773 menu.sh:1957
 msgid "Main menu"
 msgstr ""
 
-#: menu.sh:752
+#: menu.sh:774
 msgid "Making ..."
 msgstr ""
 
-#: menu.sh:754 menu.sh:772
+#: menu.sh:776 menu.sh:794
 msgid "Error"
 msgstr ""
 
-#: menu.sh:773
+#: menu.sh:795
 msgid "model.conf not found!"
 msgstr ""
 
-#: menu.sh:798
-msgid "Switch direct boot:"
-msgstr ""
-
-#: menu.sh:800
-msgid "Timeout of get ip in boot:"
-msgstr ""
-
-#: menu.sh:801
-msgid "Timeout of boot wait:"
-msgstr ""
-
-#: menu.sh:802
-msgid "kernel switching method:"
-msgstr ""
-
-#: menu.sh:804
-msgid "Reboot on kernel panic:"
-msgstr ""
-
-#: menu.sh:806
-msgid "Set static IP"
-msgstr ""
-
-#: menu.sh:807
-msgid "Set wireless account"
-msgstr ""
-
-#: menu.sh:808
-msgid "Edit user config file manually"
-msgstr ""
-
-#: menu.sh:809
-msgid "Edit grub.cfg file manually"
-msgstr ""
-
-#: menu.sh:810
-msgid "Try to recovery a QNAP installed system"
-msgstr ""
-
-#: menu.sh:811
-msgid "Show disks information"
-msgstr ""
-
-#: menu.sh:812
-msgid "Format disk(s) # Without loader disk"
-msgstr ""
-
-#: menu.sh:813
-msgid "Save modifications of '/opt/qr'"
-msgstr ""
-
-#: menu.sh:815
-msgid "Clone bootloader disk to another disk"
-msgstr ""
-
-#: menu.sh:816
-msgid "Report bugs to the author"
-msgstr ""
-
-#: menu.sh:817
-msgid "Install development tools"
-msgstr ""
-
-#: menu.sh:818
-msgid "Show QR logo:"
-msgstr ""
-
-#: menu.sh:819
-msgid "Set global proxy"
-msgstr ""
-
-#: menu.sh:820
-msgid "Set github proxy"
-msgstr ""
-
-#: menu.sh:821
-msgid "Vigorously miracle"
-msgstr ""
-
-#: menu.sh:824 menu.sh:836 menu.sh:848 menu.sh:868 menu.sh:891 menu.sh:915
-#: menu.sh:920 menu.sh:932 menu.sh:941 menu.sh:963 menu.sh:1064 menu.sh:1077
-#: menu.sh:1081 menu.sh:1082 menu.sh:1087 menu.sh:1091 menu.sh:1106
-#: menu.sh:1108 menu.sh:1112 menu.sh:1115 menu.sh:1130 menu.sh:1143
-#: menu.sh:1147 menu.sh:1153 menu.sh:1159 menu.sh:1165 menu.sh:1203
-#: menu.sh:1216 menu.sh:1220 menu.sh:1230 menu.sh:1235 menu.sh:1242
-#: menu.sh:1244 menu.sh:1256 menu.sh:1267 menu.sh:1289 menu.sh:1300
-#: menu.sh:1317
-msgid "Advanced"
-msgstr ""
-
-#: menu.sh:825
-msgid "Advanced option"
-msgstr ""
-
-#: menu.sh:837 menu.sh:849 menu.sh:869
-msgid "Choose a time(seconds)"
-msgstr ""
-
-#: menu.sh:879
+#: menu.sh:859
 msgid "Temporary IP: (UI will not refresh)"
 msgstr ""
 
-#: menu.sh:916
+#: menu.sh:871 menu.sh:895 menu.sh:903 menu.sh:915 menu.sh:924 menu.sh:946
+#: menu.sh:1039 menu.sh:1056 menu.sh:1060 menu.sh:1061 menu.sh:1066
+#: menu.sh:1070 menu.sh:1085 menu.sh:1087 menu.sh:1095 menu.sh:1110
+#: menu.sh:1114 menu.sh:1120 menu.sh:1126 menu.sh:1132 menu.sh:1170
+#: menu.sh:1186 menu.sh:1197 menu.sh:1256 menu.sh:1268 menu.sh:1280
+#: menu.sh:1300 menu.sh:1317 menu.sh:1360 menu.sh:1364 menu.sh:1374
+#: menu.sh:1380 menu.sh:1387 menu.sh:1389 menu.sh:1394 menu.sh:1397
+#: menu.sh:1413 menu.sh:1434
+msgid "Advanced"
+msgstr ""
+
+#: menu.sh:896
 msgid "Setting IP ..."
 msgstr ""
 
-#: menu.sh:921
+#: menu.sh:904
 msgid "Scanning ..."
 msgstr ""
 
-#: menu.sh:924
+#: menu.sh:907
 msgid "Scanned SSIDs:\\n"
 msgstr ""
 
-#: menu.sh:942
+#: menu.sh:925
 msgid "Invalid SSID/PSK, retry?"
 msgstr ""
 
-#: menu.sh:964
+#: menu.sh:947
 msgid "Setting ..."
 msgstr ""
 
-#: menu.sh:1062
+#: menu.sh:1036
 msgid "\\nTotal of ports: %s\\n"
 msgstr ""
 
-#: menu.sh:1063
+#: menu.sh:1037
 msgid ""
 "\\nPorts with color \\Z1red\\Zn as DUMMY, color \\Z2\\Zbgreen\\Zn has drive "
 "connected."
 msgstr ""
 
-#: menu.sh:1078 menu.sh:1144
+#: menu.sh:1038 menu.sh:1057 menu.sh:1111
 msgid "No disk found!"
 msgstr ""
 
-#: menu.sh:1088
+#: menu.sh:1067
 msgid ""
 "Warning:\\nThis operation is irreversible. Please backup important data. Do "
 "you want to continue?"
 msgstr ""
 
-#: menu.sh:1092
+#: menu.sh:1071
 msgid ""
 "Warning:\\nThe current hds is in raid, do you still want to format them?"
 msgstr ""
 
-#: menu.sh:1107
+#: menu.sh:1086
 msgid "Formatting ..."
 msgstr ""
 
-#: menu.sh:1109
+#: menu.sh:1088
 msgid "Formatting is complete."
 msgstr ""
 
-#: menu.sh:1113
-msgid ""
-"Warning:\\nDo not terminate midway, otherwise it may cause damage to the QR. "
-"Do you want to continue?"
-msgstr ""
-
-#: menu.sh:1116
-msgid ""
-"Saving ...\\n(It usually takes 5-10 minutes, please be patient and wait.)"
-msgstr ""
-
-#: menu.sh:1131
-msgid "Save is complete."
-msgstr ""
-
-#: menu.sh:1148
+#: menu.sh:1115
 msgid "Choose a disk to clone to"
 msgstr ""
 
-#: menu.sh:1154
+#: menu.sh:1121
 msgid "No disk selected!"
 msgstr ""
 
-#: menu.sh:1160
+#: menu.sh:1127
 msgid "Disk %s size is less than 1GB and cannot be cloned!"
 msgstr ""
 
-#: menu.sh:1164
+#: menu.sh:1131
 msgid ""
 "Warning:\\nDisk %s will be formatted and written to the bootloader. Please "
 "confirm that important data has been backed up. \\nDo you want to continue?"
 msgstr ""
 
-#: menu.sh:1204
+#: menu.sh:1171
 msgid "Cloning ..."
 msgstr ""
 
-#: menu.sh:1206
+#: menu.sh:1173
 msgid ""
 "Bootloader has been cloned to disk %s, please remove the current bootloader "
 "disk!\\nReboot?"
 msgstr ""
 
-#: menu.sh:1217
+#: menu.sh:1187
+msgid "Please enter a proxy server url.(e.g., %s)"
+msgstr ""
+
+#: menu.sh:1198
+msgid "Invalid proxy server url, continue?"
+msgstr ""
+
+#: menu.sh:1228
+msgid "Switch direct boot:"
+msgstr ""
+
+#: menu.sh:1230
+msgid "Timeout of get ip in boot:"
+msgstr ""
+
+#: menu.sh:1231
+msgid "Timeout of boot wait:"
+msgstr ""
+
+#: menu.sh:1232
+msgid "kernel switching method:"
+msgstr ""
+
+#: menu.sh:1234
+msgid "Reboot on kernel panic:"
+msgstr ""
+
+#: menu.sh:1236
+msgid "Custom patch script # Developer"
+msgstr ""
+
+#: menu.sh:1237
+msgid "Edit user config file manually"
+msgstr ""
+
+#: menu.sh:1238
+msgid "Edit grub.cfg file manually"
+msgstr ""
+
+#: menu.sh:1240
+msgid "Set static IP"
+msgstr ""
+
+#: menu.sh:1241
+msgid "Set wireless account"
+msgstr ""
+
+#: menu.sh:1242
+msgid "Show disks information"
+msgstr ""
+
+#: menu.sh:1243
+msgid "Format disk(s) # Without loader disk"
+msgstr ""
+
+#: menu.sh:1244
+msgid "Try to recovery a QNAP installed system"
+msgstr ""
+
+#: menu.sh:1245
+msgid "Clone bootloader disk to another disk"
+msgstr ""
+
+#: menu.sh:1246
+msgid "Report bugs to the author"
+msgstr ""
+
+#: menu.sh:1247
+msgid "Install development tools"
+msgstr ""
+
+#: menu.sh:1248
+msgid "Save modifications of '/opt/qr'"
+msgstr ""
+
+#: menu.sh:1250
+msgid "Show QR logo:"
+msgstr ""
+
+#: menu.sh:1251
+msgid "Set global proxy"
+msgstr ""
+
+#: menu.sh:1252
+msgid "Set github proxy"
+msgstr ""
+
+#: menu.sh:1253
+msgid "Vigorously miracle"
+msgstr ""
+
+#: menu.sh:1257
+msgid "Advanced option"
+msgstr ""
+
+#: menu.sh:1269 menu.sh:1281 menu.sh:1301
+msgid "Choose a time(seconds)"
+msgstr ""
+
+#: menu.sh:1313
+msgid "This option is only informative.\\n\\n"
+msgstr ""
+
+#: menu.sh:1314
+msgid "This program reserves an interface for ramdisk custom patch scripts.\\n"
+msgstr ""
+
+#: menu.sh:1315
+msgid "Call timing: called before ramdisk packaging.\\n"
+msgstr ""
+
+#: menu.sh:1316
+msgid "Location: /mnt/p3/scripts/*.sh\\n"
+msgstr ""
+
+#: menu.sh:1361
 msgid ""
 "Please via %s to download the logs,\\nAnd go to github to create an issue "
 "and upload the logs."
 msgstr ""
 
-#: menu.sh:1221
+#: menu.sh:1365
 msgid "Please go to github to create an issue and upload the logs."
 msgstr ""
 
-#: menu.sh:1225
+#: menu.sh:1369
 msgid "\\Z1No logs found!\\Zn\\n\\n"
 msgstr ""
 
-#: menu.sh:1226
+#: menu.sh:1370
 msgid "Please do as follows:\\n"
 msgstr ""
 
-#: menu.sh:1227
+#: menu.sh:1371
 msgid " 1. Add dbgutils in addons and rebuild.\\n"
 msgstr ""
 
-#: menu.sh:1228
+#: menu.sh:1372
 msgid " 2. Wait 10 minutes after booting.\\n"
 msgstr ""
 
-#: menu.sh:1229
+#: menu.sh:1373
 msgid " 3. Reboot into QR and go to this option.\\n"
 msgstr ""
 
-#: menu.sh:1236
+#: menu.sh:1381
 msgid ""
 "This option only installs opkg package management, allowing you to install "
 "more tools for use and debugging. Do you want to continue?"
 msgstr ""
 
-#: menu.sh:1243
+#: menu.sh:1388
 msgid "opkg installing ..."
 msgstr ""
 
-#: menu.sh:1245
+#: menu.sh:1390
 msgid ""
 "opkg install is complete. Please reconnect to ssh/web, or execute 'source ~/."
 "bashrc'"
 msgstr ""
 
-#: menu.sh:1257
-msgid "Please enter a proxy server url.(e.g., http://192.168.1.1:7981/)"
-msgstr ""
-
-#: menu.sh:1268 menu.sh:1301
-msgid "Invalid proxy server url, continue?"
-msgstr ""
-
-#: menu.sh:1290
-msgid "Please enter a proxy server url.(e.g., https://mirror.ghproxy.com/)"
-msgstr ""
-
-#: menu.sh:1315
-msgid "It is expected that all restrictions on QNAP will be lifted,\\n"
-msgstr ""
-
-#: menu.sh:1316
+#: menu.sh:1395
 msgid ""
-"But since upgrading is not supported, I don not want to implement it for the "
-"time being.\\n"
+"Warning:\\nDo not terminate midway, otherwise it may cause damage to the QR. "
+"Do you want to continue?"
 msgstr ""
 
-#: menu.sh:1377
+#: menu.sh:1398
+msgid ""
+"Saving ...\\n(It usually takes 5-10 minutes, please be patient and wait.)"
+msgstr ""
+
+#: menu.sh:1414
+msgid "Save is complete."
+msgstr ""
+
+#: menu.sh:1446
 msgid "Alert"
 msgstr ""
 
-#: menu.sh:1378
+#: menu.sh:1447
 msgid "Config changed, would you like to rebuild the loader?"
 msgstr ""
 
-#: menu.sh:1395 menu.sh:1752
+#: menu.sh:1464 menu.sh:1948
 msgid "Choose a language"
 msgstr ""
 
-#: menu.sh:1410
+#: menu.sh:1479
 msgid "Choose a layout"
 msgstr ""
 
-#: menu.sh:1422
+#: menu.sh:1491
 msgid "Choice a keymap"
 msgstr ""
 
-#: menu.sh:1441 menu.sh:1494 menu.sh:1545 menu.sh:1608 menu.sh:1613
-#: menu.sh:1618 menu.sh:1625 menu.sh:1633 menu.sh:1641
+#: menu.sh:1510 menu.sh:1587 menu.sh:1684 menu.sh:1729
 msgid "Update %s"
 msgstr ""
 
-#: menu.sh:1444
+#: menu.sh:1511
 msgid "Checking last version ..."
 msgstr ""
 
-#: menu.sh:1455 menu.sh:1458
+#: menu.sh:1527
 msgid "Error checking new version.\\nError: TAG is %s"
 msgstr ""
 
-#: menu.sh:1465
+#: menu.sh:1540
 msgid "No new version."
 msgstr ""
 
-#: menu.sh:1469
-msgid "No new version. Actual version is %s\\nForce update?"
+#: menu.sh:1544
+msgid "Actual version is %s\\nForce update?"
 msgstr ""
 
-#: menu.sh:1478
+#: menu.sh:1566
 msgid "Downloading ..."
 msgstr ""
 
-#: menu.sh:1482 menu.sh:1485
+#: menu.sh:1569
 msgid "Error downloading new version.\\nError: %d:%d"
 msgstr ""
 
-#: menu.sh:1496 menu.sh:1547
-msgid "Extracting last version"
+#: menu.sh:1587 menu.sh:1671 menu.sh:1784 menu.sh:1809
+msgid "QR"
 msgstr ""
 
-#: menu.sh:1500
-msgid "Error extracting update file"
+#: menu.sh:1588 menu.sh:1685 menu.sh:1730
+msgid "Extracting update file ..."
 msgstr ""
 
-#: menu.sh:1507
+#: menu.sh:1599 menu.sh:1696 menu.sh:1741
+msgid "Error extracting update file."
+msgstr ""
+
+#: menu.sh:1611
 msgid "Checksum do not match!"
 msgstr ""
 
-#: menu.sh:1516
+#: menu.sh:1625
 msgid ""
 "The current version does not support upgrading to the latest update.zip. "
 "Please remake the bootloader disk!"
 msgstr ""
 
-#: menu.sh:1521
+#: menu.sh:1635
 msgid "Installing new files ..."
 msgstr ""
 
-#: menu.sh:1538
-msgid "QR updated with success to %s!\\nReboot?"
-msgstr ""
-
-#: menu.sh:1553
-msgid "Installing new %s ..."
-msgstr ""
-
-#: menu.sh:1579 menu.sh:1582
+#: menu.sh:1671 menu.sh:1714 menu.sh:1764
 msgid "%s updated with success!"
 msgstr ""
 
-#: menu.sh:1594
-msgid "Update all"
+#: menu.sh:1671
+msgid "Reboot?"
 msgstr ""
 
-#: menu.sh:1595
-msgid "Update QR"
-msgstr ""
-
-#: menu.sh:1596
-msgid "Update addons"
-msgstr ""
-
-#: menu.sh:1597
-msgid "Update modules"
-msgstr ""
-
-#: menu.sh:1598
-msgid "Local upload"
-msgstr ""
-
-#: menu.sh:1599
-msgid "Pre Release:"
-msgstr ""
-
-#: menu.sh:1602 menu.sh:1653 menu.sh:1662 menu.sh:1679 menu.sh:1695
+#: menu.sh:1783 menu.sh:1784 menu.sh:1785 menu.sh:1786 menu.sh:1792
+#: menu.sh:1815 menu.sh:1826 menu.sh:1840 menu.sh:1849 menu.sh:1866
+#: menu.sh:1879
 msgid "Update"
 msgstr ""
 
-#: menu.sh:1603
+#: menu.sh:1783 menu.sh:1803
+msgid "All"
+msgstr ""
+
+#: menu.sh:1787
+msgid "Local upload"
+msgstr ""
+
+#: menu.sh:1788
+msgid "Pre Release:"
+msgstr ""
+
+#: menu.sh:1793
 msgid ""
-"Manually uploading update.zip,addons.zip,modules.zip to /tmp/ will skip the "
-"download."
+"Manually uploading update*.zip,addons*.zip,modules*.zip to /tmp/ will skip "
+"the download."
 msgstr ""
 
-#: menu.sh:1608 menu.sh:1633
-msgid "addons"
+#: menu.sh:1816 menu.sh:1827
+msgid "No longer supports update %s separately. Please choose to update All/QR"
 msgstr ""
 
-#: menu.sh:1613 menu.sh:1641
-msgid "modules"
-msgstr ""
-
-#: menu.sh:1618 menu.sh:1625
-msgid "QR"
-msgstr ""
-
-#: menu.sh:1652
+#: menu.sh:1839
 msgid ""
-"Or upload update.zip, addons.zip, modules.zip to /tmp/ via DUFS will skip "
-"the download.\\n"
+"Manually uploading update*.zip, addons*.zip, modules*.zip to /tmp/ will skip "
+"the download."
 msgstr ""
 
-#: menu.sh:1658
+#: menu.sh:1845
 msgid ""
 "Please keep the attachment name consistent with the attachment name on "
 "Github.\\n"
 msgstr ""
 
-#: menu.sh:1659
+#: menu.sh:1846
 msgid "Upload update*.zip will update QR.\\n"
 msgstr ""
 
-#: menu.sh:1660
+#: menu.sh:1847
 msgid "Upload addons*.zip will update Addons.\\n"
 msgstr ""
 
-#: menu.sh:1661
+#: menu.sh:1848
 msgid "Upload modules*.zip will update Modules.\\n"
 msgstr ""
 
-#: menu.sh:1712
+#: menu.sh:1898
 msgid "This person is very lazy and hasn't written anything."
 msgstr ""
 
-#: menu.sh:1733
+#: menu.sh:1928
 msgid "Choose a model"
 msgstr ""
 
-#: menu.sh:1737
+#: menu.sh:1933
 msgid "Addons menu"
 msgstr ""
 
-#: menu.sh:1738
+#: menu.sh:1934
 msgid "Modules menu"
 msgstr ""
 
-#: menu.sh:1739
+#: menu.sh:1935
 msgid "Cmdline menu"
 msgstr ""
 
-#: menu.sh:1742
+#: menu.sh:1938
 msgid "Advanced menu"
 msgstr ""
 
-#: menu.sh:1745
+#: menu.sh:1941
 msgid "Build the loader"
 msgstr ""
 
-#: menu.sh:1749
+#: menu.sh:1945
 msgid "Edit model.conf"
 msgstr ""
 
-#: menu.sh:1750
+#: menu.sh:1946
 msgid "Boot the loader"
 msgstr ""
 
-#: menu.sh:1753
+#: menu.sh:1949
 msgid "Choose a keymap"
 msgstr ""
 
-#: menu.sh:1755
+#: menu.sh:1951
 msgid "Clean disk cache"
 msgstr ""
 
-#: menu.sh:1757
+#: menu.sh:1953
 msgid "Update menu"
 msgstr ""
 
-#: menu.sh:1758
+#: menu.sh:1954
 msgid "Notepad"
 msgstr ""
 
-#: menu.sh:1826
+#: menu.sh:2026
 msgid "Choose a action"
 msgstr ""
 
-#: menu.sh:1827
+#: menu.sh:2027
 msgid "Poweroff"
 msgstr ""
 
-#: menu.sh:1828
+#: menu.sh:2028
 msgid "Reboot"
 msgstr ""
 
-#: menu.sh:1829
+#: menu.sh:2029
 msgid "Reboot to QR"
 msgstr ""
 
-#: menu.sh:1830
+#: menu.sh:2030
 msgid "Back to shell"
 msgstr ""
 
-#: menu.sh:1856
+#: menu.sh:2056
 msgid "Call \\033[1;32mmenu.sh\\033[0m to return to menu"
 msgstr ""
 
-#: patch.sh:14
-msgid "Extracting rd ..."
-msgstr ""
-
-#: patch.sh:31 patch.sh:204 patch.sh:249 patch.sh:277
-msgid "OK!\\n"
-msgstr ""
-
-#: patch.sh:48
-msgid "Patching model.conf ..."
-msgstr ""
-
-#: patch.sh:221
-msgid "Patching addons ..."
-msgstr ""
-
-#: patch.sh:251
-msgid "Patching modules ..."
+#: patch.sh:13
+msgid "Patching ."
 msgstr ""

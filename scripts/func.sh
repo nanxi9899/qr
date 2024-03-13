@@ -13,7 +13,7 @@ export TOKEN="${1}"
 function convertpo2mo() {
   echo "Convert po2mo begin"
   local DEST_PATH="${1:-lang}"
-  for P in $(ls ${DEST_PATH}/*.po 2>/dev/null); do
+  for P in $(ls ${DEST_PATH}/*/LC_MESSAGES/rr.po 2>/dev/null); do
     # Use msgfmt command to compile the .po file into a binary .mo file
     echo "msgfmt ${P} to ${P/.po/.mo}"
     msgfmt ${P} -o ${P/.po/.mo}
@@ -22,30 +22,35 @@ function convertpo2mo() {
 }
 
 # Get latest Buildroot
-# $1 TAG
-# $2 path
+# $1 path
+# $2 (true|false[d]) include prerelease
 function getBuildroot() {
   echo "Getting Buildroot begin"
   local DEST_PATH="${1:-buildroot}"
-  rm -rf "${DEST_PATH}"
-  mkdir -p "${DEST_PATH}"
-  if [ "${1}" = "latest" ]; then
+  local CACHE_DIR="/tmp/buildroot"
+  local CACHE_FILE="/tmp/buildroot.zip"
+  rm -f "${CACHE_FILE}"
+  if [ "${2}" = "true" ]; then
     TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases" | jq -r ".[0].tag_name")
   else
     TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
-    if [ "${NAME}" = "bzImage" ]; then
-      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-buildroot/releases/assets/${ID}" -o "${DEST_PATH}/bzImage-qr")
+    if [ "${NAME}" = "buildroot-${TAG}.zip" ]; then
+      STATUS=$(curl -kL -w "%{http_code}" -H "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-buildroot/releases/assets/${ID}" -o "${CACHE_FILE}")
       echo "TAG=${TAG}; Status=${STATUS}"
-      [ ${STATUS} -ne 200 ] && exit 1
-    elif [ "${NAME}" = "rootfs.cpio.xz" ]; then
-      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-buildroot/releases/assets/${ID}" -o "${DEST_PATH}/initrd-qr")
-      echo "TAG=${TAG}; Status=${STATUS}"
-      [ ${STATUS} -ne 200 ] && exit 1
+      [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
-
+  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  # Unzip Buildroot
+  rm -rf "${CACHE_DIR}"
+  mkdir -p "${CACHE_DIR}"
+  unzip "${CACHE_FILE}" -d "${CACHE_DIR}"
+  mkdir -p "${DEST_PATH}"
+  mv -f "${CACHE_DIR}/bzImage-qr" "${DEST_PATH}"
+  mv -f "${CACHE_DIR}/initrd-qr" "${DEST_PATH}"
+  rm -rf "${CACHE_DIR}"
+  rm -f "${CACHE_FILE}"
   echo "Getting Buildroot end"
 }
 
@@ -63,12 +68,12 @@ function getAddons() {
     TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
-    if [ "${NAME}" = "addons.zip" ]; then
-      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-addons/releases/assets/${ID}" -o "${CACHE_FILE}")
+    if [ "${NAME}" = "addons-${TAG}.zip" ]; then
+      STATUS=$(curl -kL -w "%{http_code}" -H "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-addons/releases/assets/${ID}" -o "${CACHE_FILE}")
       echo "TAG=${TAG}; Status=${STATUS}"
-      [ ${STATUS} -ne 200 ] && exit 1
+      [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
   [ ! -f "${CACHE_FILE}" ] && exit 1
   rm -rf "${DEST_PATH}"
   mkdir -p "${DEST_PATH}"
@@ -84,6 +89,8 @@ function getAddons() {
     echo "Extracting ${PKG} to ${DEST_PATH}/${ADDON}"
     tar -xaf "${PKG}" -C "${DEST_PATH}/${ADDON}"
   done
+  rm -rf "${CACHE_DIR}"
+  rm -f "${CACHE_FILE}"
   echo "Getting Addons end"
 }
 
@@ -101,12 +108,12 @@ function getModules() {
     TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
-    if [ "${NAME}" = "modules.zip" ]; then
-      STATUS=$(curl -w "%{http_code}" -kLH "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-modules/releases/assets/${ID}" -o "${CACHE_FILE}")
+    if [ "${NAME}" = "modules-${TAG}.zip" ]; then
+      STATUS=$(curl -kL -w "%{http_code}" -H "Authorization: token ${TOKEN}" -H "Accept: application/octet-stream" "https://api.github.com/repos/RROrg/qr-modules/releases/assets/${ID}" -o "${CACHE_FILE}")
       echo "TAG=${TAG}; Status=${STATUS}"
-      [ ${STATUS} -ne 200 ] && exit 1
+      [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done < <(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
   [ ! -f "${CACHE_FILE}" ] && exit 1
   # Unzip Modules
   rm -rf "${DEST_PATH}"
@@ -162,8 +169,8 @@ function resizeImg() {
   INPUT_FILE="$(readlink -f "${INPUT_FILE}")"
   OUTPUT_FILE="$(readlink -f "${OUTPUT_FILE}")"
 
-  SIZE=$(($(du -m "${INPUT_FILE}" | awk '{print $1}')$(echo "${CHANGE_SIZE}" | sed 's/M//g; s/b//g')))
-  [ -z "${SIZE}" -o "${SIZE}" -lt 0 ] && exit 1
+  SIZE=$(($(du -m "${INPUT_FILE}" 2>/dev/null | awk '{print $1}')$(echo "${CHANGE_SIZE}" | sed 's/M//g; s/b//g')))
+  [ "${SIZE:-0}" -lt 0 ] && exit 1
 
   if [ ! "${INPUT_FILE}" = "${OUTPUT_FILE}" ]; then
     sudo cp -f "${INPUT_FILE}" "${OUTPUT_FILE}"

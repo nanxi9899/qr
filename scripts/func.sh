@@ -6,7 +6,7 @@
 # See /LICENSE for more information.
 #
 
-export TOKEN="${1}"
+[ -n "${1}" ] && export TOKEN="${1}"
 
 # Convert po2mo
 # $1 path
@@ -31,9 +31,9 @@ function getBuildroot() {
   local CACHE_FILE="/tmp/buildroot.zip"
   rm -f "${CACHE_FILE}"
   if [ "${2}" = "true" ]; then
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases" | jq -r ".[0].tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases" | jq -r ".[0].tag_name")
   else
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/latest" | jq -r ".tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
     if [ "${NAME}" = "buildroot-${TAG}.zip" ]; then
@@ -41,7 +41,7 @@ function getBuildroot() {
       echo "TAG=${TAG}; Status=${STATUS}"
       [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  done <<<$(curl -skL -H "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-buildroot/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
   # Unzip Buildroot
   rm -rf "${CACHE_DIR}"
   mkdir -p "${CACHE_DIR}"
@@ -63,9 +63,9 @@ function getAddons() {
   local CACHE_DIR="/tmp/addons"
   local CACHE_FILE="/tmp/addons.zip"
   if [ "${2}" = "true" ]; then
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases" | jq -r ".[0].tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases" | jq -r ".[0].tag_name")
   else
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/latest" | jq -r ".tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
     if [ "${NAME}" = "addons-${TAG}.zip" ]; then
@@ -73,7 +73,7 @@ function getAddons() {
       echo "TAG=${TAG}; Status=${STATUS}"
       [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  done <<<$(curl -skL -H "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-addons/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
   [ ! -f "${CACHE_FILE}" ] && exit 1
   rm -rf "${DEST_PATH}"
   mkdir -p "${DEST_PATH}"
@@ -103,9 +103,9 @@ function getModules() {
   local CACHE_FILE="/tmp/modules.zip"
   rm -f "${CACHE_FILE}"
   if [ "${2}" = "true" ]; then
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases" | jq -r ".[0].tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases" | jq -r ".[0].tag_name")
   else
-    TAG=$(curl -skLH "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/latest" | jq -r ".tag_name")
+    TAG=$(curl -skL -H "Authorization: token ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/latest" | jq -r ".tag_name")
   fi
   while read ID NAME; do
     if [ "${NAME}" = "modules-${TAG}.zip" ]; then
@@ -113,7 +113,7 @@ function getModules() {
       echo "TAG=${TAG}; Status=${STATUS}"
       [ ${STATUS:-0} -ne 200 ] && exit 1
     fi
-  done <<<$(curl -skLH "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
+  done <<<$(curl -skL -H "Authorization: Bearer ${TOKEN}" "https://api.github.com/repos/RROrg/qr-modules/releases/tags/${TAG}" | jq -r '.assets[] | "\(.id) \(.name)"')
   [ ! -f "${CACHE_FILE}" ] && exit 1
   # Unzip Modules
   rm -rf "${DEST_PATH}"

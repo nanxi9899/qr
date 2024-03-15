@@ -1,6 +1,6 @@
 remove:
 replace:
-  "files/p1/QR_VERSION" : "/mnt/p1/QR_VERSION"
-  "files/p1/boot/grub/grub.cfg": "/mnt/p1/boot/grub/grub.cfg"
-  "files/p8/bzImage-qr": "/mnt/p8/bzImage-qr"
-  "files/p8/initrd-qr": "/mnt/p8/initrd-qr"
+  "files/mnt/p1/QR_VERSION" : "/mnt/p1/QR_VERSION"
+  "files/mnt/p1/boot/grub/grub.cfg": "/mnt/p1/boot/grub/grub.cfg"
+  "files/mnt/p8/bzImage-qr": "/mnt/p8/bzImage-qr"
+  "files/mnt/p8/initrd-qr": "/mnt/p8/initrd-qr"

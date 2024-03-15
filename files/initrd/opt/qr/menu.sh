@@ -11,9 +11,9 @@
 alias DIALOG='dialog --backtitle "$(backtitle)" --colors --aspect 50'
 
 # Check partition 8 space, if < 2GiB is necessary clean cache folder
-PACELEFT=$(df -m ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
+SPACELEFT=$(df -m ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
 CLEARCACHE=0
-if [ ${PACELEFT:-0} -lt 430 ]; then
+if [ ${SPACELEFT:-0} -lt 430 ]; then
   CLEARCACHE=1
 fi
 
@@ -660,7 +660,7 @@ function extractQnapFiles() {
 
     echo -n "$(printf "$(TEXT "Downloading %s ...")" "${ZIPFILE}")"
     # Check disk space left
-    SPACELEFT=$(df --block-size=1 ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
+    SPACELEFT=$(df --block-size=1 ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
     # Discover remote file size
     FILESIZE=$(curl -skLI --connect-timeout 10 "${IMGURL}" | grep -i Content-Length | tail -n 1 | tr -d '\r\n' | awk '{print $2}')
     if [ ${FILESIZE:-0} -ge ${SPACELEFT:-0} ]; then
@@ -754,7 +754,7 @@ function make() {
     fi
 
     # Check disk space left
-    SPACELEFT=$(df --block-size=1 ${LOADER_DISK_PART8} 2>/dev/null | awk 'NR==2 {print $4}')
+    SPACELEFT=$(df --block-size=1 ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
     [ ${SPACELEFT} -le 268435456 ] && rm -rf "${PART8_PATH}/dl"
 
     ${WORK_PATH}/patch.sh
@@ -1594,7 +1594,7 @@ function updateQR() {
   fi
   rm -rf "${TMP_PATH}/update"
   mkdir -p "${TMP_PATH}/update"
-  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
     MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
@@ -1691,7 +1691,7 @@ function updateAddons() {
   fi
   rm -rf "${TMP_PATH}/update"
   mkdir -p "${TMP_PATH}/update"
-  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
     MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
@@ -1736,7 +1736,7 @@ function updateModules() {
   fi
   rm -rf "${TMP_PATH}/update"
   mkdir -p "${TMP_PATH}/update"
-  unzip -oq "${1}" -d "${TMP_PATH}/update" 2>"${LOG_FILE}"
+  unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
     MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
@@ -1868,18 +1868,18 @@ function updateMenu() {
       else
         if [[ "${USER_FILE}" = update*.zip ]]; then
           rm -f ${TMP_PATH}/update*.zip
-          updateQR "${USER_FILE}" "${SILENT}"
+          updateQR "${TMP_UP_PATH}/${USER_FILE}" "${SILENT}"
         elif [[ "${USER_FILE}" = addons*.zip ]]; then
           rm -f ${TMP_PATH}/addons*.zip
-          updateAddons "${USER_FILE}" "${SILENT}"
+          updateAddons "${TMP_UP_PATH}/${USER_FILE}" "${SILENT}"
         elif [[ "${USER_FILE}" = modules*.zip ]]; then
           rm -f ${TMP_PATH}/modules*.zip
-          updateModules "${USER_FILE}" "${SILENT}"
+          updateModules "${TMP_UP_PATH}/${USER_FILE}" "${SILENT}"
         else
           DIALOG --title "$(TEXT "Update")" \
             --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
         fi
-        rm -f "${USER_FILE}"
+        rm -f "${TMP_UP_PATH}/${USER_FILE}"
       fi
       ;;
     b)
@@ -1893,6 +1893,16 @@ function updateMenu() {
   done
 }
 
+###############################################################################
+function cleanCache() {
+  (
+    rm -rfv "${PART8_PATH}/dl/"*
+    rm -rfv "${TMP_PATH}/"*
+  ) 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
+    --progressbox "$(TEXT "Cleaning cache ...")" 20 100
+}
+
+###############################################################################
 function notepadMenu() {
   [ -d "${USER_UP_PATH}" ] || mkdir -p "${USER_UP_PATH}"
   [ -f "${USER_UP_PATH}/notepad" ] || echo "$(TEXT "This person is very lazy and hasn't written anything.")" >"${USER_UP_PATH}/notepad"
@@ -1905,152 +1915,143 @@ function notepadMenu() {
 
 ###############################################################################
 ###############################################################################
-if [ "${1}" = "update" ]; then
-  EXT=${2:-"a"}
-  updateMenu "${EXT}"
-  exit 0
-fi
-if [ "${1}" = "make" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
-  make
-  exit
-fi
-if [ "${1}" = "boot" -a -n "${MODELID}" -a -n "${VERSION}" -a loaderIsConfigured ]; then
-  make
-  boot && exit 0 || sleep 5
-fi
-# Main loop
-NEXT="m"
-[ -n "$(ls ${TMP_PATH}/pats/*.pat 2>/dev/null)" ] && NEXT="u"
-[ -f "${PART1_PATH}/.build" ] && NEXT="d"
-[ -n "${MODELID}" ] && NEXT="v"
-while true; do
-  echo -n "" >"${TMP_PATH}/menu"
-  echo "m \"$(TEXT "Choose a model")\"" >>"${TMP_PATH}/menu"
-  if [ -n "${MODELID}" ]; then
-    echo "n \"$(TEXT "Choose a version")\"" >>"${TMP_PATH}/menu"
-    echo "u \"$(TEXT "Parse img")\"" >>"${TMP_PATH}/menu"
-    if [ -n "${VERSION}" ]; then
-      echo "a \"$(TEXT "Addons menu")\"" >>"${TMP_PATH}/menu"
-      echo "o \"$(TEXT "Modules menu")\"" >>"${TMP_PATH}/menu"
-      echo "x \"$(TEXT "Cmdline menu")\"" >>"${TMP_PATH}/menu"
+if [ $# -ge 1 ]; then
+  $@
+else
+  # Main loop
+  NEXT="m"
+  [ -n "$(ls ${TMP_PATH}/pats/*.pat 2>/dev/null)" ] && NEXT="u"
+  [ -f "${PART1_PATH}/.build" ] && NEXT="d"
+  [ -n "${MODELID}" ] && NEXT="v"
+  while true; do
+    echo -n "" >"${TMP_PATH}/menu"
+    echo "m \"$(TEXT "Choose a model")\"" >>"${TMP_PATH}/menu"
+    if [ -n "${MODELID}" ]; then
+      echo "n \"$(TEXT "Choose a version")\"" >>"${TMP_PATH}/menu"
+      echo "u \"$(TEXT "Parse img")\"" >>"${TMP_PATH}/menu"
+      if [ -n "${VERSION}" ]; then
+        echo "a \"$(TEXT "Addons menu")\"" >>"${TMP_PATH}/menu"
+        echo "o \"$(TEXT "Modules menu")\"" >>"${TMP_PATH}/menu"
+        echo "x \"$(TEXT "Cmdline menu")\"" >>"${TMP_PATH}/menu"
+      fi
     fi
-  fi
-  echo "v \"$(TEXT "Advanced menu")\"" >>"${TMP_PATH}/menu"
-  if [ -n "${MODELID}" ]; then
-    if [ -n "${VERSION}" ]; then
-      echo "d \"$(TEXT "Build the loader")\"" >>"${TMP_PATH}/menu"
+    echo "v \"$(TEXT "Advanced menu")\"" >>"${TMP_PATH}/menu"
+    if [ -n "${MODELID}" ]; then
+      if [ -n "${VERSION}" ]; then
+        echo "d \"$(TEXT "Build the loader")\"" >>"${TMP_PATH}/menu"
+      fi
     fi
-  fi
-  if loaderIsConfigured; then
-    echo "h \"$(TEXT "Edit model.conf")\"" >>"${TMP_PATH}/menu"
-    echo "b \"$(TEXT "Boot the loader")\"" >>"${TMP_PATH}/menu"
-  fi
-  echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"
-  echo "k \"$(TEXT "Choose a keymap")\"" >>"${TMP_PATH}/menu"
-  if [ 0$(du -m ${PART8_PATH}/dl 2>/dev/null | awk '{printf $1}') -gt 1 ]; then
-    echo "c \"$(TEXT "Clean disk cache")\"" >>"${TMP_PATH}/menu"
-  fi
-  echo "p \"$(TEXT "Update menu")\"" >>"${TMP_PATH}/menu"
-  echo "t \"$(TEXT "Notepad")\"" >>"${TMP_PATH}/menu"
-  echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
+    if loaderIsConfigured; then
+      echo "h \"$(TEXT "Edit model.conf")\"" >>"${TMP_PATH}/menu"
+      echo "b \"$(TEXT "Boot the loader")\"" >>"${TMP_PATH}/menu"
+    fi
+    echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"
+    echo "k \"$(TEXT "Choose a keymap")\"" >>"${TMP_PATH}/menu"
+    if [ 0$(du -m ${PART8_PATH}/dl 2>/dev/null | awk '{printf $1}') -gt 1 ]; then
+      echo "c \"$(TEXT "Clean disk cache")\"" >>"${TMP_PATH}/menu"
+    fi
+    echo "p \"$(TEXT "Update menu")\"" >>"${TMP_PATH}/menu"
+    echo "t \"$(TEXT "Notepad")\"" >>"${TMP_PATH}/menu"
+    echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
 
-  DIALOG --title "$(TEXT "Main menu")" \
-    --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 --file "${TMP_PATH}/menu" \
-    2>${TMP_PATH}/resp
-  [ $? -ne 0 ] && break
-  case $(<"${TMP_PATH}/resp") in
-  m)
-    modelMenu
-    NEXT="n"
-    ;;
-  n)
-    versionMenu
-    NEXT="d"
-    ;;
-  u)
-    ParseImg
-    NEXT="d"
-    ;;
-  a)
-    addonMenu
-    NEXT="d"
-    ;;
-  o)
-    moduleMenu
-    NEXT="d"
-    ;;
-  x)
-    cmdlineMenu
-    NEXT="d"
-    ;;
-  v)
-    advancedMenu
-    NEXT="d"
-    ;;
-  d)
-    make
-    NEXT="b"
-    ;;
-  h)
-    editModelConf
-    NEXT="b"
-    ;;
-  b)
-    boot && exit 0 || sleep 5
-    ;;
-  l)
-    languageMenu
-    NEXT="m"
-    ;;
-  k)
-    keymapMenu
-    NEXT="m"
-    ;;
-  c)
-    DIALOG \
-      --prgbox "rm -rfv \"${PART8_PATH}/dl\"" 0 0
-    NEXT="d"
-    ;;
-  p)
-    updateMenu
-    NEXT="d"
-    ;;
-  t)
-    notepadMenu
-    NEXT="d"
-    ;;
-  e)
-    NEXT="e"
-    while true; do
+    DIALOG --title "$(TEXT "Main menu")" \
+      --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 --file "${TMP_PATH}/menu" \
+      2>${TMP_PATH}/resp
+    [ $? -ne 0 ] && break
+    case $(<"${TMP_PATH}/resp") in
+    m)
+      modelMenu
+      NEXT="n"
+      ;;
+    n)
+      versionMenu
+      NEXT="d"
+      ;;
+    u)
+      ParseImg
+      NEXT="d"
+      ;;
+    a)
+      addonMenu
+      NEXT="d"
+      ;;
+    o)
+      moduleMenu
+      NEXT="d"
+      ;;
+    x)
+      cmdlineMenu
+      NEXT="d"
+      ;;
+    v)
+      advancedMenu
+      NEXT="d"
+      ;;
+    d)
+      make
+      NEXT="b"
+      ;;
+    h)
+      editModelConf
+      NEXT="b"
+      ;;
+    b)
+      boot && exit 0 || sleep 5
+      ;;
+    l)
+      languageMenu
+      NEXT="m"
+      ;;
+    k)
+      keymapMenu
+      NEXT="m"
+      ;;
+    c)
       DIALOG \
-        --default-item ${NEXT} --menu "$(TEXT "Choose a action")" 0 0 0 \
-        p "$(TEXT "Poweroff")" \
-        r "$(TEXT "Reboot")" \
-        c "$(TEXT "Reboot to QR")" \
-        s "$(TEXT "Back to shell")" \
-        e "$(TEXT "Exit")" \
-        2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && break
-      case "$(<${TMP_PATH}/resp)" in
-      p)
-        poweroff
-        ;;
-      r)
-        reboot
-        ;;
-      c)
-        rebootTo config
-        ;;
-      s)
-        break 2
-        ;;
-      e)
-        break
-        ;;
-      esac
-    done
-    ;;
-  esac
-done
-clear
-echo -e "$(TEXT "Call \033[1;32mmenu.sh\033[0m to return to menu")"
+        --prgbox "rm -rfv \"${PART8_PATH}/dl\"" 0 0
+      NEXT="d"
+      ;;
+    p)
+      updateMenu
+      NEXT="d"
+      ;;
+    t)
+      notepadMenu
+      NEXT="d"
+      ;;
+    e)
+      NEXT="e"
+      while true; do
+        DIALOG \
+          --default-item ${NEXT} --menu "$(TEXT "Choose a action")" 0 0 0 \
+          p "$(TEXT "Poweroff")" \
+          r "$(TEXT "Reboot")" \
+          c "$(TEXT "Reboot to QR")" \
+          s "$(TEXT "Back to shell")" \
+          e "$(TEXT "Exit")" \
+          2>${TMP_PATH}/resp
+        [ $? -ne 0 ] && break
+        case "$(<${TMP_PATH}/resp)" in
+        p)
+          poweroff
+          ;;
+        r)
+          reboot
+          ;;
+        c)
+          rebootTo config
+          ;;
+        s)
+          break 2
+          ;;
+        e)
+          break
+          ;;
+        esac
+      done
+      ;;
+    esac
+  done
+  clear
+  echo -e "$(TEXT "Call \033[1;32mmenu.sh\033[0m to return to menu")"
+fi

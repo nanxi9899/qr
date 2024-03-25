@@ -155,7 +155,7 @@ function _get_fastest() {
   done
   fastest="$(echo -e "${speedlist}" | tr -s '\n' | sort -k2n | head -1)"
   URL="$(echo "${fastest}" | awk '{print $1}')"
-  SPD="$(echo "${fastest}" | awk '{print $2}')" # It is a float type
+  SPD="$(echo "${fastest}" | awk '{print $2}')"  # It is a float type
   echo "${URL}"
   [ $(printf "%.0f" ${SPD:-999}) -ge 999 ] && return 1 || return 0
 }
@@ -274,8 +274,11 @@ function getLogo() {
 
 ###############################################################################
 # Rebooting
+# 1 - mode
 function rebootTo() {
-  [ "${1}" != "junior" -a "${1}" != "config" ] && exit 1
+  MODES="config recovery junior"
+  [ -z "${1}" ] && exit 1
+  if ! echo "${MODES}" | grep -q "${1}"; then exit 1; fi
   # echo "Rebooting to ${1} mode"
   GRUBPATH="$(dirname $(find ${PART1_PATH}/ -name grub.cfg 2>/dev/null | head -1))"
   ENVFILE="${GRUBPATH}/grubenv"

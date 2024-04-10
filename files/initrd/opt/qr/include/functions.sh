@@ -225,6 +225,7 @@ EOF
   done
 
   rm -f ${TMP_PATH}/ethlist
+  return 0
 }
 
 ###############################################################################
@@ -239,6 +240,7 @@ function getBus() {
   # usb/scsi(sata/ide)/virtio(scsi/virtio)/mmc/nvme
   [ -z "${BUS}" ] && BUS=$(lsblk -dpno KNAME,SUBSYSTEMS 2>/dev/null | grep "${1} " | awk -F':' '{print $(NF-1)}' | sed 's/_host//') #Spaces are intentional
   echo "${BUS}"
+  return 0
 }
 
 ###############################################################################
@@ -254,6 +256,7 @@ function getIP() {
     [ -z "${IP}" ] && IP=$(ip addr show scope global 2>/dev/null | grep -E "inet .* eth" | awk '{print $2}' | cut -f1 -d'/' | head -1)
   fi
   echo "${IP}"
+  return 0
 }
 
 ###############################################################################
@@ -278,7 +281,7 @@ function getLogo() {
 function rebootTo() {
   MODES="config recovery junior"
   [ -z "${1}" ] && exit 1
-  if ! echo "${MODES}" | grep -q "${1}"; then exit 1; fi
+  if ! echo "${MODES}" | grep -qw "${1}"; then exit 1; fi
   # echo "Rebooting to ${1} mode"
   GRUBPATH="$(dirname $(find ${PART1_PATH}/ -name grub.cfg 2>/dev/null | head -1))"
   ENVFILE="${GRUBPATH}/grubenv"
@@ -303,4 +306,5 @@ function connectwlanif() {
     rm -f /var/run/wpa_supplicant.pid.${1}
   fi
   wpa_supplicant -i ${1} -c "${CONF}" -B -P "/var/run/wpa_supplicant.pid.${1}" >/dev/null 2>&1
+  return 0
 }

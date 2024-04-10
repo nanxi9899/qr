@@ -119,7 +119,7 @@ function modelMenu() {
       --menu "$(TEXT "Choose the model")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return 1
-    resp=$(<${TMP_PATH}/resp)
+    resp=$(cat ${TMP_PATH}/resp)
     [ -z "${resp}" ] && return
   else
     if ! grep -q "^${1} " "${TMP_PATH}/menu"; then return 1; fi
@@ -176,7 +176,7 @@ function versionMenu() {
       --no-items --menu "$(TEXT "Choose a version")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return 1
-    resp=$(<${TMP_PATH}/resp)
+    resp=$(cat ${TMP_PATH}/resp)
     [ -z "${resp}" ] && return
   else
     if ! grep -q "${1}" "${TMP_PATH}/menu"; then return 1; fi
@@ -246,7 +246,7 @@ function addonMenu() {
       e "$(TEXT "Exit")" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return
-    case "$(<${TMP_PATH}/resp)" in
+    case "$(cat ${TMP_PATH}/resp)" in
     a)
       rm -f "${TMP_PATH}/menu"
       while read ADDON DESC; do
@@ -263,13 +263,13 @@ function addonMenu() {
         --menu "$(TEXT "Select an addon")" 0 0 0 --file "${TMP_PATH}/menu" \
         2>"${TMP_PATH}/resp"
       [ $? -ne 0 ] && continue
-      ADDON="$(<"${TMP_PATH}/resp")"
+      ADDON="$(cat "${TMP_PATH}/resp")"
       [ -z "${ADDON}" ] && continue
       DIALOG --title "$(TEXT "Addons")" \
         --inputbox "$(TEXT "Type a optional params to addon")" 0 70 \
         2>${TMP_PATH}/resp
       [ $? -ne 0 ] && continue
-      VALUE="$(<"${TMP_PATH}/resp")"
+      VALUE="$(cat "${TMP_PATH}/resp")"
       ADDONS[${ADDON}]="${VALUE}"
       writeConfigKey "addons.\"${ADDON}\"" "${VALUE}" "${USER_CONFIG_FILE}"
       touch ${PART1_PATH}/.build
@@ -288,7 +288,7 @@ function addonMenu() {
         --no-tags --checklist "$(TEXT "Select addon to remove")" 0 0 0 --file "${TMP_PATH}/opts" \
         2>"${TMP_PATH}/resp"
       [ $? -ne 0 ] && continue
-      ADDON="$(<"${TMP_PATH}/resp")"
+      ADDON="$(cat "${TMP_PATH}/resp")"
       [ -z "${ADDON}" ] && continue
       for I in ${ADDON}; do
         unset ADDONS[${I}]
@@ -346,6 +346,7 @@ function addonMenu() {
           [ -f "${ADDONS_PATH}/VERSION" ] && rm -f "${ADDONS_PATH}/VERSION"
           DIALOG --title "$(TEXT "Addons")" \
             --msgbox "$(printf "$(TEXT "Addon '%s' added to loader, Please enable it in 'Add an addon' menu.")" "${ADDON}")" 0 0
+          touch ${PART1_PATH}/.build
         else
           DIALOG --title "$(TEXT "Addons")" \
             --msgbox "$(TEXT "File format not recognized!")" 0 0
@@ -385,7 +386,7 @@ function moduleMenu() {
       e "$(TEXT "Exit")" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
-    case "$(<${TMP_PATH}/resp)" in
+    case "$(cat ${TMP_PATH}/resp)" in
     s)
       while true; do
         DIALOG --title "$(TEXT "Modules")" \
@@ -409,7 +410,7 @@ function moduleMenu() {
         RET=$?
         case ${RET} in
         0) # ok-button
-          resp=$(<${TMP_PATH}/resp)
+          resp=$(cat ${TMP_PATH}/resp)
           writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
           for ID in ${resp}; do
             writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
@@ -487,6 +488,7 @@ function moduleMenu() {
         DIALOG --title "$(TEXT "Modules")" \
           --msgbox "$(printf "$(TEXT "Module '%s' added to %s-%s")" "${USER_FILE}" "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")" 0 0
         rm -f "${TMP_UP_PATH}/${USER_FILE}"
+        touch ${PART1_PATH}/.build
       else
         DIALOG --title "$(TEXT "Modules")" \
           --msgbox "$(TEXT "Not a valid file, please try again!")" 0 0
@@ -495,6 +497,7 @@ function moduleMenu() {
     p)
       [ "${ODP}" = "false" ] && ODP='true' || ODP='false'
       writeConfigKey "odp" "${ODP}" "${USER_CONFIG_FILE}"
+      touch ${PART1_PATH}/.build
       ;;
     f)
       if [ -f ${USER_UP_PATH}/modulelist ]; then
@@ -511,6 +514,7 @@ function moduleMenu() {
         dos2unix "${USER_UP_PATH}/modulelist"
         break
       done
+      touch ${PART1_PATH}/.build
       ;;
     e)
       break
@@ -533,7 +537,7 @@ function cmdlineMenu() {
       --menu "$(TEXT "Choose a option")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return
-    case "$(<${TMP_PATH}/resp)" in
+    case "$(cat ${TMP_PATH}/resp)" in
     a)
       MSG=""
       MSG+="$(TEXT "Commonly used cmdlines:\n")"
@@ -592,7 +596,7 @@ function cmdlineMenu() {
         --checklist "$(TEXT "Select cmdline to remove")" 0 0 0 --file "${TMP_PATH}/opts" \
         2>"${TMP_PATH}/resp"
       [ $? -ne 0 ] && continue
-      RESP=$(<"${TMP_PATH}/resp")
+      RESP=$(cat "${TMP_PATH}/resp")
       [ -z "${RESP}" ] && continue
       for I in ${RESP}; do
         unset CMDLINE[${I}]
@@ -667,11 +671,13 @@ function extractQnapFiles() {
       # No disk space to download, change it to RAMDISK
       ZIPPATH="${TMP_PATH}/${ZIPFILE}"
     fi
+    touch "${ZIPPATH}.downloading"
     STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${IMGURL}" -o "${ZIPPATH}")
     RET=$?
+    rm -f "${ZIPPATH}.downloading"
     if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
       rm -f "${ZIPPATH}"
-      MSG="$(printf "$(TEXT "Check internet or cache disk space.\nError: %d:%d")" "${RET}" "${STATUS}")"
+      MSG="$(printf "$(TEXT "Check internet or cache disk space.\nError: %d:%d\n(Please via https://curl.se/libcurl/c/libcurl-errors.html check error description.)")" "${RET}" "${STATUS}")"
       echo -e "${MSG}" >"${LOG_FILE}"
       return 1
     fi
@@ -759,7 +765,7 @@ function make() {
 
     ${WORK_PATH}/patch.sh
     if [ $? -ne 0 ]; then
-      echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")"
+      echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(cat "${LOG_FILE}")"
       break
     fi
 
@@ -771,7 +777,7 @@ function make() {
     sleep 3
     break
   done 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
-    --progressbox "$(TEXT "Making ...")" 20 100
+    --progressbox "$(TEXT "Making ... ('ctrl + c' to exit)")" 20 100
   if [ -f "${LOG_FILE}" ]; then
     DIALOG --title "$(TEXT "Error")" \
       --msgbox "$(cat ${LOG_FILE})" 0 0
@@ -865,11 +871,11 @@ function setStaticIP() {
     IDX=$((${IDX} + 1))
     MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
     IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-    ITEMS+="${ETH}(${MACR}) ${IDX} 1 ${IPR:-\"\"} ${IDX} 22 20 16 "
+    ITEMS+="${ETH}(${MACR}) ${IDX} 1 ${IPR:-\"\"} ${IDX} 22 36 16 "
   done
   echo ${ITEMS} >"${TMP_PATH}/opts"
   DIALOG --title "$(TEXT "Advanced")" \
-    --form "${MSG}" 10 44 ${IDX} --file "${TMP_PATH}/opts" \
+    --form "${MSG}" 10 60 ${IDX} --file "${TMP_PATH}/opts" \
     2>"${TMP_PATH}/resp"
   [ $? -ne 0 ] && return
   (
@@ -913,7 +919,7 @@ function setWirelessAccount() {
     SSID="${SSID//\"/}"
     PSK="${PSK//\"/}"
     DIALOG --title "$(TEXT "Advanced")" \
-      --form "${MSG}" ${LINENUM:-16} 62 2 "SSID" 1 1 "${SSID}" 1 7 50 0 " PSK" 2 1 "${PSK}" 2 7 50 0 \
+      --form "${MSG}" ${LINENUM:-16} 70 2 "SSID" 1 1 "${SSID}" 1 7 58 0 " PSK" 2 1 "${PSK}" 2 7 58 0 \
       2>"${TMP_PATH}/resp"
     RET=$?
     case ${RET} in
@@ -1045,13 +1051,13 @@ function showDisksInfo() {
 # Format disk
 function formatDisks() {
   rm -f "${TMP_PATH}/opts"
-  while read KNAME ID; do
+  while read KNAME ID PKNAME; do
     [ -z "${KNAME}" ] && continue
     [[ "${KNAME}" = /dev/md* ]] && continue
-    echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
+    [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
     [ -z "${ID}" ] && ID="Unknown"
     echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -pno KNAME,ID)
+  done <<<$(lsblk -pno KNAME,ID,PKNAME)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1061,7 +1067,7 @@ function formatDisks() {
     --checklist "$(TEXT "Advanced")" 0 0 0 --file "${TMP_PATH}/opts" \
     2>${TMP_PATH}/resp
   [ $? -ne 0 ] && return
-  RESP=$(<"${TMP_PATH}/resp")
+  RESP=$(cat "${TMP_PATH}/resp")
   [ -z "${RESP}" ] && return
   DIALOG --title "$(TEXT "Advanced")" \
     --yesno "$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")" 0 0
@@ -1101,11 +1107,11 @@ function tryRecoveryQNAP() {
 # Clone bootloader disk
 function cloneBootloaderDisk() {
   rm -f "${TMP_PATH}/opts"
-  while read KNAME ID; do
+  while read KNAME ID PKNAME; do
     [ -z "${KNAME}" -o -z "${ID}" ] && continue
-    echo "${KNAME}" | grep -q "${LOADER_DISK}" && continue
+    [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
     echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -dpno KNAME,ID)
+  done <<<$(lsblk -dpno KNAME,ID,PKNAME)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1115,7 +1121,7 @@ function cloneBootloaderDisk() {
     --radiolist "$(TEXT "Choose a disk to clone to")" 0 0 0 --file "${TMP_PATH}/opts" \
     2>${TMP_PATH}/resp
   [ $? -ne 0 ] && return
-  RESP=$(<"${TMP_PATH}/resp")
+  RESP=$(cat "${TMP_PATH}/resp")
   if [ -z "${RESP}" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk selected!")" 0 0
@@ -1236,7 +1242,7 @@ function advancedMenu() {
     echo "h \"$(TEXT "Edit grub.cfg file manually")\"" >>"${TMP_PATH}/menu"
     if [ ! "LOCALBUILD" = "${LOADER_DISK}" ]; then
       echo "m \"$(TEXT "Set static IP")\"" >>"${TMP_PATH}/menu"
-      echo "y \"$(TEXT "Set wireless account")\"" >>"${TMP_PATH}/menu"
+      echo "3 \"$(TEXT "Set wireless account")\"" >>"${TMP_PATH}/menu"
       echo "s \"$(TEXT "Show disks information")\"" >>"${TMP_PATH}/menu"
       echo "f \"$(TEXT "Format disk(s) # Without loader disk")\"" >>"${TMP_PATH}/menu"
       echo "t \"$(TEXT "Try to recovery a QNAP installed system")\"" >>"${TMP_PATH}/menu"
@@ -1255,7 +1261,7 @@ function advancedMenu() {
       --default-item "${NEXT}" --menu "$(TEXT "Advanced option")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
-    case $(<"${TMP_PATH}/resp") in
+    case $(cat "${TMP_PATH}/resp") in
     q)
       [ "${DIRECTBOOT}" = "false" ] && DIRECTBOOT='true' || DIRECTBOOT='false'
       writeConfigKey "directboot" "${DIRECTBOOT}" "${USER_CONFIG_FILE}"
@@ -1328,7 +1334,7 @@ function advancedMenu() {
       setStaticIP
       NEXT="e"
       ;;
-    y)
+    3)
       setWirelessAccount
       NEXT="e"
       ;;
@@ -1378,14 +1384,26 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --yesno "$(TEXT "This option only installs opkg package management, allowing you to install more tools for use and debugging. Do you want to continue?")" 0 0
       [ $? -ne 0 ] && return
-      (
-        wget -O - http://bin.entware.net/x64-k3.2/installer/generic.sh | /bin/sh
-        opkg update
-        #opkg install python3 python3-pip
-      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+      rm -f "${LOG_FILE}"
+      while true; do
+        wget http://bin.entware.net/x64-k3.2/installer/generic.sh -O "generic.sh" >"${LOG_FILE}"
+        [ $? -ne 0 -o ! -f "generic.sh" ] && break
+        chmod +x "generic.sh"
+        ./generic.sh 2>"${LOG_FILE}"
+        [ $? -ne 0 ] && break
+        opkg update 2>"${LOG_FILE}"
+        [ $? -ne 0 ] && break
+        rm -f "generic.sh" "${LOG_FILE}"
+        break
+      done 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
         --progressbox "$(TEXT "opkg installing ...")" 20 100
+      if [ -f "${LOG_FILE}" ]; then
+        MSG="$(TEXT "opkg install failed.")\n$(cat "${LOG_FILE}"))"
+      else
+        MSG="$(TEXT "opkg install complete.")"
+      fi
       DIALOG --title "$(TEXT "Advanced")" \
-        --msgbox "$(TEXT "opkg install is complete. Please reconnect to ssh/web, or execute 'source ~/.bashrc'")" 0 0
+        --msgbox "${MSG}" 0 0
       NEXT="e"
       ;;
     p)
@@ -1477,7 +1495,7 @@ function keymapMenu() {
     --default-item "${LAYOUT}" --no-items --menu "$(TEXT "Choose a layout")" 0 0 0 ${OPTIONS} \
     2>${TMP_PATH}/resp
   [ $? -ne 0 ] && return
-  LAYOUT="$(<${TMP_PATH}/resp)"
+  LAYOUT="$(cat ${TMP_PATH}/resp)"
   OPTIONS=""
   while read KM; do
     OPTIONS+="${KM::-7} "
@@ -1515,6 +1533,7 @@ function downloadExts() {
   fi
   TAG=""
   if [ "${PRERELEASE}" = "true" ]; then
+    # TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | pup 'a[class="Link--muted"] attr{href}' | grep ".zip" | head -1)"
     TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | grep /refs/tags/.*\.zip | head -1 | sed -r 's/.*\/refs\/tags\/(.*)\.zip.*$/\1/')"
   else
     LATESTURL="$(curl -skL --connect-timeout 10 -w %{url_effective} -o /dev/null "${PROXY}${3}/releases/latest")"
@@ -1535,11 +1554,11 @@ function downloadExts() {
     return 1
   fi
   if [ "${2}" = "${TAG}" ]; then
-    MSG="$(TEXT "No new version.")"
+    MSG="$(TEXT "No new version.")\n"
     if [ "${5}" = "-1" ]; then
       echo "${T} - ${MSG}"
     elif [ "${5}" = "0" ]; then
-      MSG+="$(printf "$(TEXT "Actual version is %s\nForce update?")" "${2}")"
+      MSG+="$(printf "$(TEXT "Actual version is %s.\nForce update?")" "${2}")"
       DIALOG --title "${T}" \
         --yesno "${MSG}" 0 0
       [ $? -ne 0 ] && return 1
@@ -1548,23 +1567,42 @@ function downloadExts() {
         --infobox "${MSG}" 0 0
       return 1
     fi
+  else
+    MSG=""
+    MSG+="Latest: ${TAG}\n\n"
+    MSG+="$(curl -skL --connect-timeout 10 "${PROXY}${3}/releases/tag/${TAG}" | pup 'div[data-test-selector="body-content"]' | html2text -utf8)\n\n"
+    MSG+="$(TEXT "Do you want to update?")"
+    if [ "${5}" = "-1" ]; then
+      echo "${T} - ${MSG}"
+    elif [ "${5}" = "0" ]; then
+      DIALOG --title "${T}" \
+        --yesno "$(echo -e "${MSG}")" 0 0
+      [ $? -ne 0 ] && return 1
+    else
+      DIALOG --title "${T}" \
+        --infobox "$(echo -e "${MSG}")" 0 0
+    fi
   fi
   if [ "${5}" = "-1" ]; then
     (
       rm -f ${TMP_PATH}/${4}*.zip
+      touch "${TMP_PATH}/${4}-${TAG}.zip.downloading"
       STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
       RET=$?
+      rm -f "${TMP_PATH}/${4}-${TAG}.zip.downloading"
     ) 2>&1
   else
     (
       rm -f ${TMP_PATH}/${4}*.zip
+      touch "${TMP_PATH}/${4}-${TAG}.zip.downloading"
       STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
       RET=$?
+      rm -f "${TMP_PATH}/${4}-${TAG}.zip.downloading"
     ) 2>&1 | DIALOG --title "${T}" \
       --progressbox "$(TEXT "Downloading ...")" 20 100
   fi
   if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
-    MSG="$(printf "$(TEXT "Error downloading new version.\nError: %d:%d")" "${RET}" "${STATUS}")"
+    MSG="$(printf "$(TEXT "Error downloading new version.\nError: %d:%d\n(Please via https://curl.se/libcurl/c/libcurl-errors.html check error description.)")" "${RET}" "${STATUS}")"
     if [ "${5}" = "-1" ]; then
       echo "${T} - ${MSG}"
     elif [ "${5}" = "0" ]; then
@@ -1594,7 +1632,7 @@ function updateQR() {
   mkdir -p "${TMP_PATH}/update"
   unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
-    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    MSG="$(TEXT "Error extracting update file.")\n$(cat "${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -1639,7 +1677,7 @@ function updateQR() {
       mkdir -p "${TMP_PATH}/update/${VALUE}"
       tar -zxf "${TMP_PATH}/update/$(basename "${KEY}").tgz" -C "${TMP_PATH}/update/${VALUE}" >"${LOG_FILE}" 2>&1
       if [ $? -ne 0 ]; then
-        MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+        MSG="$(TEXT "Error extracting update file.")\n$(cat "${LOG_FILE}")"
         if [ "${2}" = "-1" ]; then
           echo "${T} - ${MSG}"
         else
@@ -1732,7 +1770,7 @@ function updateAddons() {
   mkdir -p "${TMP_PATH}/update"
   unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
-    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    MSG="$(TEXT "Error extracting update file.")\n$(cat "${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -1796,7 +1834,7 @@ function updateModules() {
   mkdir -p "${TMP_PATH}/update"
   unzip -oq "${1}" -d "${TMP_PATH}/update" >"${LOG_FILE}" 2>&1
   if [ $? -ne 0 ]; then
-    MSG="$(TEXT "Error extracting update file.")\n$(<"${LOG_FILE}")"
+    MSG="$(TEXT "Error extracting update file.")\n$(cat "${LOG_FILE}")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -1872,15 +1910,17 @@ function updateMenu() {
       SILENT="-1"
       echo "${1}" >"${TMP_PATH}/resp"
     fi
-    case "$(<${TMP_PATH}/resp)" in
+    case "$(cat ${TMP_PATH}/resp)" in
     a)
       F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "All")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "updateall" "${SILENT}"
       F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && updateQR "${F}" "${SILENT}" && rm -f ${TMP_PATH}/updateall*.zip
       ;;
     r)
       F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "QR")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "update" "${SILENT}"
       F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && updateQR "${F}" "${SILENT}" && rm -f ${TMP_PATH}/update*.zip
@@ -1892,6 +1932,7 @@ function updateMenu() {
         continue
       fi
       F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "Addons")" "${CUR_ADDONS_VER:-None}" "https://github.com/RROrg/qr-addons" "addons" "${SILENT}"
       F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && updateAddons "${F}" "${SILENT}" && rm -f ${TMP_PATH}/addons*.zip
@@ -1903,6 +1944,7 @@ function updateMenu() {
         continue
       fi
       F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
+      [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "Modules")" "${CUR_MODULES_VER:-None}" "https://github.com/RROrg/qr-modules" "modules" "${SILENT}"
       F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && updateModules "${F}" "${SILENT}" && rm -f ${TMP_PATH}/modules*.zip
@@ -1970,11 +2012,17 @@ function updateMenu() {
 
 ###############################################################################
 function cleanCache() {
-  (
+  if [ ! "${1}" = "-1" ]; then
+    (
+      rm -rfv "${PART8_PATH}/dl/"*
+      rm -rfv "${TMP_PATH}/"*
+    ) 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
+      --progressbox "$(TEXT "Cleaning cache ...")" 20 100
+  else
     rm -rfv "${PART8_PATH}/dl/"*
     rm -rfv "${TMP_PATH}/"*
-  ) 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
-    --progressbox "$(TEXT "Cleaning cache ...")" 20 100
+  fi
+  return 0
 }
 
 ###############################################################################
@@ -2033,7 +2081,7 @@ else
       --default-item ${NEXT} --menu "$(TEXT "Choose a option")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
-    case $(<"${TMP_PATH}/resp") in
+    case $(cat "${TMP_PATH}/resp") in
     m)
       modelMenu
       NEXT="n"
@@ -2082,8 +2130,7 @@ else
       NEXT="m"
       ;;
     c)
-      DIALOG \
-        --prgbox "rm -rfv \"${PART8_PATH}/dl\"" 0 0
+      cleanCache
       NEXT="d"
       ;;
     p)
@@ -2107,7 +2154,7 @@ else
           e "$(TEXT "Exit")" \
           2>${TMP_PATH}/resp
         [ $? -ne 0 ] && break
-        case "$(<${TMP_PATH}/resp)" in
+        case "$(cat ${TMP_PATH}/resp)" in
         p)
           poweroff
           exit 0
@@ -2137,4 +2184,5 @@ else
   done
   clear
   echo -e "$(TEXT "Call \033[1;32mmenu.sh\033[0m to return to menu")"
+  ${WORK_PATH}/init.sh
 fi

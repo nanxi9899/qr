@@ -34,7 +34,7 @@ if [ -f ${PART1_PATH}/.build -o "${INITRD_HASH_CUR}" != "${INITRD_HASH}" ]; then
   echo -e "\033[1;43m$(TEXT "QNAP initrd changed")\033[0m"
   ${WORK_PATH}/patch.sh
   if [ $? -ne 0 ]; then
-    echo -e "\033[1;43m$(TEXT "initrd not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(<"${LOG_FILE}")\033[0m"
+    echo -e "\033[1;43m$(TEXT "initrd not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(cat "${LOG_FILE}")\033[0m"
     exit 1
   fi
   # Update SHA256 hash

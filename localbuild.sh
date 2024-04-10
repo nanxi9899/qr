@@ -6,7 +6,8 @@
 # See /LICENSE for more information.
 #
 
-if [ "$(id -u)" -ne 0 ]; then
+PROMPT=$(sudo -nv 2>&1)
+if [ $? -ne 0 ]; then
   echo "This script must be run as root"
   exit 1
 fi
@@ -14,14 +15,15 @@ fi
 function help() {
   echo "Usage: $0 <command> [args]"
   echo "Commands:"
-  echo "  init [workspace] [qr.img] - Initialize the workspace"
-  echo "  config - Configure the workspace"
-  echo "  pack [qr.img] - Pack the workspace"
+  echo "  create [workspace] [qr.img] - Create the workspace"
+  echo "  init - Initialize the environment"
+  echo "  make [model] [version] - Make the QNAP system"
+  echo "  pack [qr.img] - Pack to qr.img"
   echo "  help - Show this help"
   exit 1
 }
 
-function init() {
+function create() {
   WORKSPACE="$(realpath ${1:-"workspace"})"
   QRIMGPATH="$(realpath ${2:-"qr.img"})"
 
@@ -31,8 +33,8 @@ function init() {
   fi
 
   sudo apt update
-  sudo apt install -y locales busybox dialog
-  sudo locale-gen en_US.UTF-8 ko_KR.UTF-8 ru_RU.UTF-8 zh_CN.UTF-8 zh_HK.UTF-8 zh_TW.UTF-8
+  sudo apt install -y locales busybox dialog curl xz-utils cpio sed
+  sudo locale-gen de_DE.UTF-8 en_US.UTF-8 es_ES.UTF-8 fr_FR.UTF-8 ja_JP.UTF-8 ko_KR.UTF-8 ru_RU.UTF-8 uk_UA.UTF-8 vi_VN.UTF-8 zh_CN.UTF-8 zh_HK.UTF-8 zh_TW.UTF-8
 
   YQ=$(command -v yq)
   if [ -z "${YQ}" ] || ! ${YQ} --version 2>/dev/null | grep -q "v4."; then
@@ -104,23 +106,45 @@ function init() {
   rm -rf "/tmp/p8"
   sudo losetup --detach ${LOOPX}
 
+  if [ ! -f "${WORKSPACE}/initrd/opt/qr/init.sh" ] || ! [ -f "${WORKSPACE}/initrd/opt/qr/menu.sh" ]; then
+    echo "initrd decompression failed."
+    exit 1
+  fi
+
   rm -f $(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env
   echo "export LOADER_DISK=\"LOCALBUILD\"" >>$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env
   echo "export CHROOT_PATH=\"${WORKSPACE}\"" >>$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env
   echo "OK."
 }
 
-function config() {
+function init() {
   if [ ! -f $(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env ]; then
     echo "Please run init first"
     exit 1
   fi
   . $(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env
   pushd "${CHROOT_PATH}/initrd/opt/qr"
+  echo "init"
   ./init.sh
-  ./menu.sh
+  RET=$?
   popd
-  echo "OK."
+  [ ${RET} -ne 0 ] && echo "Failed." || echo "Success."
+  return ${RET}
+}
+
+function make() {
+  if [ ! -f $(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env ]; then
+    echo "Please run init first"
+    exit 1
+  fi
+  . $(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/qr.env
+  pushd "${CHROOT_PATH}/initrd/opt/qr"
+  echo "menu"
+  ./menu.sh
+  RET=$?
+  popd
+  [ ${RET} -ne 0 ] && echo "Failed." || echo "Success."
+  return ${RET}
 }
 
 function pack() {

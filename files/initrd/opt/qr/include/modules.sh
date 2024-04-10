@@ -16,9 +16,9 @@ function getAllModules() {
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
   # Get list of all modules
   for F in $(ls ${TMP_PATH}/modules/modules/${KVER}-qnap/*.ko 2>/dev/null); do
-    X=$(basename ${F})
-    M=${X:0:-3}
-    DESC=$(modinfo ${F} | awk -F':' '/description:/{ print $2}' | awk '{sub(/^[ ]+/,""); print}')
+    local X=$(basename ${F})
+    local M=${X:0:-3}
+    local DESC=$(modinfo ${F} 2>/dev/null | awk -F':' '/description:/{ print $2}' | awk '{sub(/^[ ]+/,""); print}')
     [ -z "${DESC}" ] && DESC="${X}"
     echo "${M} \"${DESC}\""
   done

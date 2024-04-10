@@ -1,4 +1,4 @@
-QR_VERSION="24.3.0"
+QR_VERSION="24.4.0"
 QR_TITLE="QR v${QR_VERSION}"
 
 # Define paths

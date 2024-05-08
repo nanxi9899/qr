@@ -19,6 +19,7 @@ fi
 
 # Get actual IP
 IP="$(getIP)"
+[[ "${IP}" =~ ^169\.254\..* ]] && IP=""
 
 # Debug flag
 # DEBUG=""
@@ -51,7 +52,7 @@ function backtitle() {
   if [ "LOCALBUILD" = "${LOADER_DISK}" ]; then
     BACKTITLE="LOCAL "
   fi
-  BACKTITLE+="${QR_TITLE}"
+  BACKTITLE+="$([ -z "${QR_RELEASE}" ] && echo "${QR_TITLE}" || echo "${QR_TITLE}(${QR_RELEASE})")"
   if [ -n "${MODELNAME}" ]; then
     BACKTITLE+=" ${MODELNAME}"
   else
@@ -150,6 +151,25 @@ function modelMenu() {
   fi
 }
 
+function _getKernelArch() {
+  echo "x86_64"
+}
+function _getKernelVer() {
+  if [ -f "${MOD_ZIMAGE_FILE}" ]; then
+    KVER="$(file "${MOD_ZIMAGE_FILE}" 2>/dev/null | sed "s/.*version \(.*\)-qnap.*/\1/")"
+    echo "${KVER}"
+  else
+    local VER="$(echo $VERSION | cut -d'.' -f1 | sed 's/^h//')"
+    if [ ${VER:-5} -gt "4" ]; then
+      echo "5.10.60"
+    elif [ ${VER:-5} -gt "3" ]; then
+      echo "4.14.24"
+    else
+      echo ""
+    fi
+  fi
+}
+
 ###############################################################################
 # Shows available buildnumbers from a model to user choose one
 function versionMenu() {
@@ -216,17 +236,9 @@ function ParseImg() {
 ###############################################################################
 # Manage addons
 function addonMenu() {
-  ARCH="x86_64"
-  VER=$(echo "${VERSION}" | sed 's/^h//')
-  if [ "${VER:0:3}" = "5.1" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "5.0" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "4.5" ]; then
-    KVER="4.14.24"
-  else
-    KVER=""
-  fi
+  ARCH="$(_getKernelArch)"
+  KVER="$(_getKernelVer)"
+
   NEXT="a"
   # Loop menu
   while true; do
@@ -362,17 +374,9 @@ function addonMenu() {
 
 ###############################################################################
 function moduleMenu() {
-  ARCH="x86_64"
-  VER=$(echo "${VERSION}" | sed 's/^h//')
-  if [ "${VER:0:3}" = "5.1" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "5.0" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "4.5" ]; then
-    KVER="4.14.24"
-  else
-    KVER=""
-  fi
+  ARCH="$(_getKernelArch)"
+  KVER="$(_getKernelVer)"
+
   NEXT="c"
   # loop menu
   while true; do
@@ -443,7 +447,7 @@ function moduleMenu() {
         --infobox "$(TEXT "Selecting loaded modules")" 0 0
       KOLIST=""
       for I in $(lsmod 2>/dev/null | awk -F' ' '{print $1}' | grep -v 'Module'); do
-        KOLIST+="$(getdepends "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${I}") ${I} "
+        KOLIST+="$(getdepends "${ARCH}" "${KVER}" "${I}") ${I} "
       done
       KOLIST=($(echo ${KOLIST} | tr ' ' '\n' | sort -u))
       writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
@@ -483,7 +487,7 @@ function moduleMenu() {
       done
       popd
       if [ -n "${USER_FILE}" -a "${USER_FILE##*.}" = "ko" ]; then
-        addToModules ${PLATFORM} "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}" "${TMP_UP_PATH}/${USER_FILE}"
+        addToModules "${ARCH}" "${KVER}" "${TMP_UP_PATH}/${USER_FILE}"
         [ -f "${MODULES_PATH}/VERSION" ] && rm -f "${MODULES_PATH}/VERSION"
         DIALOG --title "$(TEXT "Modules")" \
           --msgbox "$(printf "$(TEXT "Module '%s' added to %s-%s")" "${USER_FILE}" "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")" 0 0
@@ -547,12 +551,13 @@ function cmdlineMenu() {
       MSG+="$(TEXT " * \Z4pcie_port_pm=off\Zn\n    Turn off the power management of the PCIe port.\n")"
       MSG+="$(TEXT " * \Z4libata.force=noncq\Zn\n    Disable NCQ for all SATA ports.\n")"
       MSG+="$(TEXT " * \Z4i915.enable_guc=2\Zn\n    Enable the GuC firmware on Intel graphics hardware.(value: 1,2 or 3)\n")"
-      MSG+="$(TEXT " * \Z4i915.max_vfs=7\Zn\n     Set the maximum number of virtual functions (VFs) that can be created for Intel graphics hardware.\n")"
+      MSG+="$(TEXT " * \Z4i915.max_vfs=7\Zn\n    Set the maximum number of virtual functions (VFs) that can be created for Intel graphics hardware.\n")"
+      MSG+="$(TEXT " * \Z4consoleblank=300\Zn\n    Set the console to auto turnoff display 300 seconds after no activity (measured in seconds).\n")"
       MSG+="$(TEXT "\nEnter the parameter name and value you need to add.\n")"
       LINENUM=$(($(echo -e "${MSG}" | wc -l) + 10))
       while true; do
         DIALOG --title "$(TEXT "Cmdline")" \
-          --form "${MSG}" ${LINENUM:-16} 70 2 "Name:" 1 1 "" 1 10 55 0 "Value:" 2 1 "" 2 10 55 0 \
+          --form "${MSG}" ${LINENUM:-16} 100 2 "Name:" 1 1 "" 1 10 85 0 "Value:" 2 1 "" 2 10 85 0 \
           2>"${TMP_PATH}/resp"
         RET=$?
         case ${RET} in
@@ -741,46 +746,55 @@ function extractQnapFiles() {
 ###############################################################################
 # Where the magic happens!
 function make() {
-  ARCH="x86_64"
-  VER=$(echo "${VERSION}" | sed 's/^h//')
-  if [ "${VER:0:3}" = "5.1" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "5.0" ]; then
-    KVER="5.10.60"
-  elif [ "${VER:0:3}" = "4.5" ]; then
-    KVER="4.14.24"
-  else
-    KVER=""
-  fi
-  rm -f "${LOG_FILE}"
-  while true; do
+  ARCH="$(_getKernelArch)"
+  KVER="$(_getKernelVer)"
+
+  function __make() {
     if [ ! -f "${ORI_ZIMAGE_FILE}" -o ! -f "${ORI_INITRD_FILE}" ]; then
       extractQnapFiles
-      [ $? -ne 0 ] && break
+      [ $? -ne 0 ] && return 1
     fi
 
-    # Check disk space left
-    SPACELEFT=$(df --block-size=1 ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
-    [ ${SPACELEFT} -le 268435456 ] && rm -rf "${PART8_PATH}/dl"
+    while true; do
+      SIZE=256 # initrd-dsm + zImage-dsm ≈ 210M
+      SPACELEFT=$(df -m ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
+      ZIMAGESIZE=$(du -m ${MOD_ZIMAGE_FILE} 2>/dev/null | awk '{print $1}')
+      RDGZSIZE=$(du -m ${MOD_INITRD_FILE} 2>/dev/null | awk '{print $1}')
+      SPACEALL=$((${SPACELEFT:-0} + ${ZIMAGESIZE:-0} + ${RDGZSIZE:-0}))
+      [ ${SPACEALL:-0} -ge ${SIZE} ] && break
+      echo -e "$(TEXT "No disk space left, please clean the cache and try again!")" >"${LOG_FILE}"
+      return 1
+    done
 
     ${WORK_PATH}/patch.sh
     if [ $? -ne 0 ]; then
       echo -e "$(TEXT "Do not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(cat "${LOG_FILE}")"
-      break
+      return 1
     fi
 
     rm -f ${PART1_PATH}/.build
     echo "$(TEXT "Cleaning ...")"
-    # rm -rf "${INITRD_PATH}"
+    rm -rf "${INITRD_PATH}"
     rm -f "${LOG_FILE}"
     echo "$(TEXT "Ready!")"
     sleep 3
-    break
-  done 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
-    --progressbox "$(TEXT "Making ... ('ctrl + c' to exit)")" 20 100
+    return 0
+  }
+  rm -f "${LOG_FILE}"
+  if [ ! "${1}" = "-1" ]; then
+    __make 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
+      --progressbox "$(TEXT "Making ... ('ctrl + c' to exit)")" 20 100
+  else
+    __make
+  fi
   if [ -f "${LOG_FILE}" ]; then
-    DIALOG --title "$(TEXT "Error")" \
-      --msgbox "$(cat ${LOG_FILE})" 0 0
+    if [ ! "${1}" = "-1" ]; then
+      DIALOG --title "$(TEXT "Error")" \
+        --msgbox "$(cat ${LOG_FILE})" 0 0
+    else
+      cat "${LOG_FILE}"
+    fi
+    rm -f "${LOG_FILE}"
     return 1
   else
     return 0
@@ -898,6 +912,7 @@ function setStaticIP() {
     done
     sleep 1
     IP="$(getIP)"
+    [[ "${IP}" =~ ^169\.254\..* ]] && IP=""
   ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
     --progressbox "$(TEXT "Setting IP ...")" 20 100
   return
@@ -1080,15 +1095,13 @@ function formatDisks() {
       mdadm -S "${I}"
     done
   fi
-  (
-    for I in ${RESP}; do
-      if [[ "${I}" = /dev/mmc* ]]; then
-        echo y | mkfs.ext4 -T largefile4 -E nodiscard "${I}"
-      else
-        echo y | mkfs.ext4 -T largefile4 "${I}"
-      fi
-    done
-  ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+  for I in ${RESP}; do
+    if [[ "${I}" = /dev/mmc* ]]; then
+      echo y | mkfs.ext4 -T largefile4 -E nodiscard "${I}"
+    else
+      echo y | mkfs.ext4 -T largefile4 "${I}"
+    fi
+  done 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
     --progressbox "$(TEXT "Formatting ...")" 20 100
   DIALOG --title "$(TEXT "Advanced")" \
     --msgbox "$(TEXT "Formatting is complete.")" 0 0
@@ -1140,6 +1153,7 @@ function cloneBootloaderDisk() {
     [ $? -ne 0 ] && return
   fi
   (
+    rm -f "${LOG_FILE}"
     rm -rf "${PART8_PATH}/dl"
     CLEARCACHE=0
 
@@ -1570,7 +1584,7 @@ function downloadExts() {
   else
     MSG=""
     MSG+="Latest: ${TAG}\n\n"
-    MSG+="$(curl -skL --connect-timeout 10 "${PROXY}${3}/releases/tag/${TAG}" | pup 'div[data-test-selector="body-content"]' | html2text -utf8)\n\n"
+    MSG+="$(curl -skL --connect-timeout 10 "${PROXY}${3}/releases/tag/${TAG}" | pup 'div[data-test-selector="body-content"]' | html2text --ignore-links --ignore-images)\n\n"
     MSG+="$(TEXT "Do you want to update?")"
     if [ "${5}" = "-1" ]; then
       echo "${T} - ${MSG}"
@@ -1583,34 +1597,35 @@ function downloadExts() {
         --infobox "$(echo -e "${MSG}")" 0 0
     fi
   fi
+  function __download() {
+    rm -f ${TMP_PATH}/${4}*.zip
+    touch "${TMP_PATH}/${4}-${TAG}.zip.downloading"
+    STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
+    RET=$?
+    rm -f "${TMP_PATH}/${4}-${TAG}.zip.downloading"
+    if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
+      rm -f "${TMP_PATH}/${4}-${TAG}.zip"
+      MSG="$(printf "$(TEXT "Error downloading new version.\nError: %d:%d\n(Please via https://curl.se/libcurl/c/libcurl-errors.html check error description.)")" "${RET}" "${STATUS}")"
+      echo -e "${MSG}" >"${LOG_FILE}"
+    fi
+    return 0
+  }
+  rm -f "${LOG_FILE}"
   if [ "${5}" = "-1" ]; then
-    (
-      rm -f ${TMP_PATH}/${4}*.zip
-      touch "${TMP_PATH}/${4}-${TAG}.zip.downloading"
-      STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
-      RET=$?
-      rm -f "${TMP_PATH}/${4}-${TAG}.zip.downloading"
-    ) 2>&1
+    __download $@ 2>&1
   else
-    (
-      rm -f ${TMP_PATH}/${4}*.zip
-      touch "${TMP_PATH}/${4}-${TAG}.zip.downloading"
-      STATUS=$(curl -kL --connect-timeout 10 -w "%{http_code}" "${PROXY}${3}/releases/download/${TAG}/${4}-${TAG}.zip" -o "${TMP_PATH}/${4}-${TAG}.zip")
-      RET=$?
-      rm -f "${TMP_PATH}/${4}-${TAG}.zip.downloading"
-    ) 2>&1 | DIALOG --title "${T}" \
+    __download $@ 2>&1 | DIALOG --title "${T}" \
       --progressbox "$(TEXT "Downloading ...")" 20 100
   fi
-  if [ ${RET} -ne 0 -o ${STATUS:-0} -ne 200 ]; then
-    MSG="$(printf "$(TEXT "Error downloading new version.\nError: %d:%d\n(Please via https://curl.se/libcurl/c/libcurl-errors.html check error description.)")" "${RET}" "${STATUS}")"
+  if [ -f "${LOG_FILE}" ]; then
     if [ "${5}" = "-1" ]; then
-      echo "${T} - ${MSG}"
+      echo "${T} - $(cat "${LOG_FILE}")"
     elif [ "${5}" = "0" ]; then
       DIALOG --title "${T}" \
-        --msgbox "${MSG}" 0 0
+        --msgbox "$(cat "${LOG_FILE}")" 0 0
     else
       DIALOG --title "${T}" \
-        --infobox "${MSG}" 0 0
+        --infobox "$(cat "${LOG_FILE}")" 0 0
     fi
     return 1
   fi
@@ -1725,15 +1740,14 @@ function updateQR() {
       mkdir -p "${VALUE}"
       cp -Rf "${TMP_PATH}/update/${VALUE}"/* "${VALUE}"
       if [ "$(realpath "${VALUE}")" = "$(realpath "${MODULES_PATH}")" ]; then
-        if [ -n "${MODEL}" -a -n "${PRODUCTVER}" ]; then
-          PLATFORM="$(readModelKey "${MODEL}" "platform")"
-          KVER="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kver")"
-          KPRE="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kpre")"
-          if [ -n "${PLATFORM}" -a -n "${KVER}" ]; then
+        if [ -n "${MODELID}" -a -n "${VERSION}" ]; then
+          ARCH="$(_getKernelArch)"
+          KVER="$(_getKernelVer)"
+          if [ -n "${ARCH}" -a -n "${KVER}" ]; then
             writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
             while read ID DESC; do
               writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
-            done <<<$(getAllModules "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")
+            done <<<$(getAllModules "${ARCH}" "${KVER}}")
           fi
         fi
       fi
@@ -1860,15 +1874,14 @@ function updateModules() {
 
   rm -rf "${MODULES_PATH}/"*
   cp -rf "${TMP_PATH}/update/"* "${MODULES_PATH}/"
-  if [ -n "${MODEL}" -a -n "${PRODUCTVER}" ]; then
-    PLATFORM="$(readModelKey "${MODEL}" "platform")"
-    KVER="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kver")"
-    KPRE="$(readModelKey "${MODEL}" "productvers.[${PRODUCTVER}].kpre")"
-    if [ -n "${PLATFORM}" -a -n "${KVER}" ]; then
+  if [ -n "${MODELID}" -a -n "${VERSION}" ]; then
+    ARCH="$(_getKernelArch)"
+    KVER="$(_getKernelVer)"
+    if [ -n "${ARCH}" -a -n "${KVER}" ]; then
       writeConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
       while read ID DESC; do
         writeConfigKey "modules.\"${ID}\"" "" "${USER_CONFIG_FILE}"
-      done <<<$(getAllModules "${PLATFORM}" "$([ -n "${KPRE}" ] && echo "${KPRE}-")${KVER}")
+      done <<<$(getAllModules "${ARCH}" "${KVER}}")
     fi
   fi
   rm -rf "${TMP_PATH}/update"

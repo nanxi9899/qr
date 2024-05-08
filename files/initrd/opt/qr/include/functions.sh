@@ -5,33 +5,6 @@
 . ${WORK_PATH}/include/i18n.sh
 
 ###############################################################################
-# Read key value from model config file
-# 1 - Model
-# 2 - Key
-# Return Value
-function readModelKey() {
-  readConfigKey "${2}" "${WORK_PATH}/model-configs/${1}.yml" 2>/dev/null
-}
-
-###############################################################################
-# Read Entries as map(key=value) from model config
-# 1 - Model
-# 2 - Path of key
-# Returns map of values
-function readModelMap() {
-  readConfigMap "${2}" "${WORK_PATH}/model-configs/${1}.yml" 2>/dev/null
-}
-
-###############################################################################
-# Read an array from model config
-# 1 - Model
-# 2 - Path of key
-# Returns array/map of values
-function readModelArray() {
-  readConfigArray "${2}" "${WORK_PATH}/model-configs/${1}.yml" 2>/dev/null
-}
-
-###############################################################################
 # Check if loader is fully configured
 # Returns 1 if not
 function loaderIsConfigured() {
@@ -60,44 +33,6 @@ function dieLog() {
 }
 
 ###############################################################################
-# Generate a number with 6 digits from 1 to 30000
-function random() {
-  printf "%06d" $((${RANDOM} % 30000 + 1))
-}
-
-###############################################################################
-# Generate a hexa number from 0x00 to 0xFF
-function randomhex() {
-  printf "&02X" "$((${RANDOM} % 255 + 1))"
-}
-
-###############################################################################
-# Generate a random letter
-function generateRandomLetter() {
-  for i in A B C D E F G H J K L M N P Q R S T V W X Y Z; do
-    echo ${i}
-  done | sort -R | tail -1
-}
-
-###############################################################################
-# Generate a random digit (0-9A-Z)
-function generateRandomDigit() {
-  for i in 0 1 2 3 4 5 6 7 8 9; do
-    echo ${i}
-  done | sort -R | tail -1
-}
-
-###############################################################################
-# Generate a random serial number for a model
-# 1 - Model
-# Returns serial number
-function generateSerial() {
-  SERIAL+=Q$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
-  SERIAL+=A$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)$(generateRandomDigit)
-  echo "${SERIAL}"
-}
-
-###############################################################################
 # Check if a item exists into array
 # 1 - Item
 # 2.. - Array
@@ -113,6 +48,45 @@ function arrayExistItem() {
   done
   return ${EXISTS}
 }
+
+###############################################################################
+# Generate a number with 6 digits from 1 to 30000
+function random() {
+  printf "%06d" $((${RANDOM} % 30000 + 1))
+}
+
+###############################################################################
+# Generate a hexa number from 0x00 to 0xFF
+function randomhex() {
+  printf "&02X" "$((${RANDOM} % 255 + 1))"
+}
+
+###############################################################################
+# Generate a random letter
+function genRandomLetter() {
+  for i in A B C D E F G H J K L M N P Q R S T V W X Y Z; do
+    echo ${i}
+  done | sort -R | tail -1
+}
+
+###############################################################################
+# Generate a random digit (0-9A-Z)
+function genRandomDigit() {
+  for i in 0 1 2 3 4 5 6 7 8 9; do
+    echo ${i}
+  done | sort -R | tail -1
+}
+
+###############################################################################
+# Generate a random serial number for a model
+# 1 - Model
+# Returns serial number
+function generateSerial() {
+  SERIAL+="Q$(genRandomDigit)$(genRandomDigit)$(genRandomDigit)"
+  SERIAL+="A$(genRandomDigit)$(genRandomDigit)$(genRandomDigit)$(genRandomDigit)$(genRandomDigit)"
+  echo "${SERIAL}"
+}
+
 
 ###############################################################################
 # Get values in .conf K=V file
@@ -149,13 +123,21 @@ function _set_conf_kv() {
 # @ - url list
 function _get_fastest() {
   local speedlist=""
-  for I in $@; do
-    speed=$(ping -c 1 -W 5 ${I} 2>/dev/null | awk '/time=/ {print $7}' | cut -d '=' -f 2)
-    speedlist+="${I} ${speed:-999}\n" # Assign default value 999 if speed is empty
-  done
+  if ! command -v ping >/dev/null 2>&1; then
+    for I in $@; do
+      speed=$(ping -c 1 -W 5 ${I} 2>/dev/null | awk -F'[= ]' '/time=/ {for(i=1;i<=NF;i++) if ($i=="time") print $(i+1)}')
+      speedlist+="${I} ${speed:-999}\n" # Assign default value 999 if speed is empty
+    done
+  else
+    for I in $@; do
+      speed=$(curl -o /dev/null -s -w '%{time_total}' ${I})
+      speed=$(awk "BEGIN {print (${speed:-0.999} * 1000)}")
+      speedlist+="${I} ${speed:-999}\n" # Assign default value 999 if speed is empty
+    done
+  fi
   fastest="$(echo -e "${speedlist}" | tr -s '\n' | sort -k2n | head -1)"
   URL="$(echo "${fastest}" | awk '{print $1}')"
-  SPD="$(echo "${fastest}" | awk '{print $2}')"  # It is a float type
+  SPD="$(echo "${fastest}" | awk '{print $2}')" # It is a float type
   echo "${URL}"
   [ $(printf "%.0f" ${SPD:-999}) -ge 999 ] && return 1 || return 0
 }
@@ -165,15 +147,15 @@ function _get_fastest() {
 # @1 -mac1,mac2,mac3...
 function _sort_netif() {
   ETHLIST=""
-  ETHX=$(ls /sys/class/net/ 2>/dev/null | grep eth) # real network cards list
+  ETHX="$(ls /sys/class/net/ 2>/dev/null | grep eth)" # real network cards list
   for ETH in ${ETHX}; do
     MAC="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g' | tr '[:upper:]' '[:lower:]')"
-    BUS=$(ethtool -i ${ETH} 2>/dev/null | grep bus-info | awk '{print $2}')
+    BUS="$(ethtool -i ${ETH} 2>/dev/null | grep bus-info | cut -d' ' -f2)"
     ETHLIST="${ETHLIST}${BUS} ${MAC} ${ETH}\n"
   done
 
   if [ -n "${1}" ]; then
-    MACS=$(echo "${1}" | sed 's/://g' | tr '[:upper:]' '[:lower:]' | tr ',' ' ')
+    MACS="$(echo "${1}" | sed 's/://g' | tr '[:upper:]' '[:lower:]' | tr ',' ' ')"
     ETHLISTTMPC=""
     ETHLISTTMPF=""
 
@@ -202,7 +184,7 @@ EOF
   while true; do
     # cat ${TMP_PATH}/ethlist
     [ ${IDX} -ge $(wc -l <${TMP_PATH}/ethlist) ] && break
-    ETH=$(cat ${TMP_PATH}/ethlist | sed -n "$((${IDX} + 1))p" | awk '{print $3}')
+    ETH="$(cat ${TMP_PATH}/ethlist | sed -n "$((${IDX} + 1))p" | cut -d' ' -f3)"
     # echo "ETH: ${ETH}"
     if [ -n "${ETH}" ] && [ ! "${ETH}" = "eth${IDX}" ]; then
       # echo "change ${ETH} <=> eth${IDX}"
@@ -267,6 +249,7 @@ function getLogo() {
   rm -f "${PART8_PATH}/logo.png"
   STATUS=$(curl -skL --connect-timeout 10 -w "%{http_code}" "https://www.qnap.com/uploads/images/product/${MODELNAME}/feature.png" -o "${PART8_PATH}/logo.png")
   if [ $? -ne 0 -o ${STATUS:-0} -ne 200 -o ! -f "${PART8_PATH}/logo.png" ]; then
+    rm -f "${PART8_PATH}/logo.png"
     return 1
   fi
   convert -rotate 180 "${PART8_PATH}/logo.png" "${PART8_PATH}/logo.png" 2>/dev/null

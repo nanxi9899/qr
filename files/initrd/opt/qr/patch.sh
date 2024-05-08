@@ -28,7 +28,7 @@ mkdir -p "${INITRD_PATH}"
 ) >"${LOG_FILE}" 2>&1 || true
 
 if [ -z "$(ls ${INITRD_PATH}/etc/model_*.conf 2>/dev/null)" ]; then
-  echo "Error: Failed to extract initrd." >"${LOG_FILE}" 
+  echo "Error: Failed to extract initrd." >"${LOG_FILE}"
   exit 1
 fi
 
@@ -210,7 +210,7 @@ done
 [ ${IDX} -gt 0 ] && ${SETCFG} "Usb Enclosure" "USB3_PORT_BITMAP" "$(printf "0x%X" "${IDX}")" -f "${MODEL_CONF}"
 
 if [ ! -s "${MODEL_CONF}" ]; then
-  echo "Error: patch model.conf failed." >"${LOG_FILE}" 
+  echo "Error: patch model.conf failed." >"${LOG_FILE}"
   exit 1
 fi
 
@@ -231,9 +231,6 @@ chmod +x "${INITRD_PATH}/lib/libblkid.so.1.1.0"
 #cp -f "${WORK_PATH}/patch/busybox" "${INITRD_PATH}/bin/busybox"
 #chmod +x "${INITRD_PATH}/bin/busybox"
 
-#Model_Name=$(cat ${INITRD_PATH}/etc/default_config/Model_Name.conf 2>/dev/null)
-#[ -n "${Model_Name}" ] && sed -i "s/TS-KVM/${Model_Name}/g" "${INITRD_PATH}/etc/init.d/init_check.sh"
-
 # addons
 echo -n "."
 
@@ -246,13 +243,17 @@ sed -i "\/sbin\/hal_app --boot/a    . \/addons\/addons.sh afterboot 1>/dev/kmsg 
 sed -i "\/var\/\.boot_finished/i    . \/addons\/addons.sh beforefinish 1>/dev/kmsg 2>&1 || true" ${INITRD_PATH}/etc/init.d/init_check.sh
 sed -i "\/var\/\.boot_finished/a    . \/addons\/addons.sh afterfinish 1>/dev/kmsg 2>&1 || true" ${INITRD_PATH}/etc/init.d/init_check.sh
 
+Model_Name=$(cat ${INITRD_PATH}/etc/default_config/Model_Name.conf 2>/dev/null)
+[ -n "${Model_Name}" ] && sed -i "s/TS-KVM/${Model_Name}/g" "${INITRD_PATH}/etc/init.d/init_check.sh"
+
 # User addons
 declare -A ADDONS
 while IFS=': ' read KEY VALUE; do
   [ -n "${KEY}" ] && ADDONS["${KEY}"]="${VALUE}"
 done <<<$(readConfigMap "addons" "${USER_CONFIG_FILE}")
-installAddon eudev || exit 1
-echo "/addons/eudev.sh \${1} " >>"${INITRD_PATH}/addons/addons.sh" 2>>"${LOG_FILE}" || exit 1
+
+# installAddon eudev || exit 1
+# echo "/addons/eudev.sh \${1} " >>"${INITRD_PATH}/addons/addons.sh" 2>>"${LOG_FILE}" || exit 1
 
 for ADDON in ${!ADDONS[@]}; do
   PARAMS=${ADDONS[${ADDON}]}
@@ -283,8 +284,6 @@ for F in $(ls "${TMP_PATH}/modules/modules/${KVER}-qnap/"*.ko 2>/dev/null); do
 done
 mkdir -p "${INITRD_PATH}/lib/firmware"
 cp -Rf "${TMP_PATH}/modules/firmware/"* "${INITRD_PATH}/lib/firmware/"
-# [ ! -f "${WORK_PATH}/depmod" ] && ln -sf "${WORK_PATH}/kmod" "${WORK_PATH}/depmod"
-# ${WORK_PATH}/depmod -a -b ${INITRD_PATH} 2>/dev/null
 rm -rf "${TMP_PATH}/modules"
 
 echo -n "."
@@ -294,5 +293,10 @@ cp -f ${ORI_ZIMAGE_FILE} ${MOD_ZIMAGE_FILE} 2>"${LOG_FILE}" || exit 1
 
 # Clean
 #rm -rf "${INITRD_PATH}"
+
+# Update SHA256 hash
+echo -n "."
+INITRD_HASH_CUR="$(sha256sum "${ORI_INITRD_FILE}" | awk '{print $1}')"
+writeConfigKey "initrd-hash" "${INITRD_HASH_CUR}" "${USER_CONFIG_FILE}"
 
 echo

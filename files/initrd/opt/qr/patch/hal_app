@@ -4,9 +4,9 @@ extract_rootfs2() {
   [ -z "$1" ] && return 1
   echo "==== hal_app: extract_rootfs2 $1 Begin ====" 1>/dev/kmsg 2>&1
   _flash_tmp="/flashfs_tmp"
-  [ -d "${_flash_tmp}" ] || /bin/mkdir ${_flash_tmp} 1>/dev/kmsg 2>&1
-  [ -f "${_flash_tmp}/boot/rootfs2.bz" ] || /bin/mount $1 ${_flash_tmp} -o ro 1>/dev/kmsg 2>&1
-  if [ $? != 0 ]; then
+  [ -d "${_flash_tmp}" ] || /bin/mkdir -p ${_flash_tmp} 1>/dev/kmsg 2>&1
+  /bin/mount $1 ${_flash_tmp} -o ro 1>/dev/kmsg 2>&1
+  if [ $? != 0 ] || [ ! -f "${_flash_tmp}/boot/rootfs2.bz" ]; then
     /bin/echo "hal_app: mount $1 failed." 1>/dev/kmsg 2>&1
     echo "==== hal_app: extract_rootfs2 $1 ====" 1>/dev/kmsg 2>&1
     return 1

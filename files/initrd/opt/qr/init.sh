@@ -11,7 +11,7 @@ set -e
 # Shows title
 clear
 [ -z "${COLUMNS}" ] && COLUMNS=50
-TITLE="$(printf "$(TEXT "Welcome to %s")" "${QR_TITLE}")"
+TITLE="$(printf "$(TEXT "Welcome to %s")" "$([ -z "${QR_RELEASE}" ] && echo "${QR_TITLE}" || echo "${QR_TITLE}(${QR_RELEASE})")")"
 printf "\033[1;44m%*s\n" ${COLUMNS} ""
 printf "\033[1;44m%*s\033[A\n" ${COLUMNS} ""
 printf "\033[1;32m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
@@ -20,7 +20,7 @@ printf "\033[1;44m%*s\033[0m\n" ${COLUMNS} ""
 # Get first MAC address
 ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
 # No network devices
-[ $(echo ${ETHX} | wc -w) -le 0 ] && die "$(TEXT "Network devices not found!")"
+[ $(echo ${ETHX} | wc -w) -le 0 ] && die "$(TEXT "Network devices not found! Please re execute init.sh after connecting to the network!")"
 
 # If user config file not exists, initialize it
 if [ ! -f "${USER_CONFIG_FILE}" ]; then
@@ -51,7 +51,7 @@ initConfigKey "addons.reboottoloader" "" "${USER_CONFIG_FILE}"
 initConfigKey "modules" "{}" "${USER_CONFIG_FILE}"
 
 if [ ! "LOCALBUILD" = "${LOADER_DISK}" ]; then
-  # _sort_netif "$(readConfigKey "addons.sortnetif" "${USER_CONFIG_FILE}")"
+  _sort_netif "$(readConfigKey "addons.sortnetif" "${USER_CONFIG_FILE}")"
 
   for ETH in ${ETHX}; do
     [ "${ETH::4}" = "wlan" ] && connectwlanif "${ETH}" && sleep 1
@@ -129,7 +129,7 @@ while [ ${COUNT} -lt 30 ]; do
     fi
   done
   if [ -n "${MSG}" ]; then
-    echo -en "\r${MSG}$(TEXT "connected.")\n"
+    echo -en "\r${MSG}$(TEXT "connected.")                  \n"
     break
   fi
   COUNT=$((${COUNT} + 1))
@@ -139,6 +139,7 @@ done
 echo "$(TEXT "Waiting IP.")"
 for N in ${ETHX}; do
   COUNT=0
+  /etc/init.d/S41dhcpcd restart >/dev/null 2>&1 || true
   DRIVER=$(ls -ld /sys/class/net/${N}/device/driver 2>/dev/null | awk -F '/' '{print $NF}')
   echo -en "${N}(${DRIVER}): "
   while true; do
@@ -157,7 +158,11 @@ for N in ${ETHX}; do
     COUNT=$((${COUNT} + 1))
     IP="$(getIP ${N})"
     if [ -n "${IP}" ]; then
-      echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s:7681\033[0m to configure the loader via web terminal.")" "${IP}")\n"
+      if [[ "${IP}" =~ ^169\.254\..* ]]; then
+        echo -en "\r${N}(${DRIVER}): $(TEXT "LINK LOCAL (No DHCP server detected.)")\n"
+      else
+        echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s:7681\033[0m to configure the loader via web terminal.")" "${IP}")\n"
+      fi
       break
     fi
     echo -n "."
@@ -167,6 +172,7 @@ done
 
 # Inform user
 echo
+echo -e "$(TEXT "Call \033[1;32minit.sh\033[0m to re get init info")"
 echo -e "$(TEXT "Call \033[1;32mmenu.sh\033[0m to configure loader")"
 echo
 echo -e "$(TEXT "User config is on") \033[1;32m${USER_CONFIG_FILE}\033[0m"
@@ -180,6 +186,7 @@ echo
 QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
 if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
   IP="$(getIP)"
+  [[ "${IP}" =~ ^169\.254\..* ]] && IP=""
   [ -n "${IP}" ] && URL="http://${IP}:7681" || URL="http://qr:7681/"
   python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "0" -o "${TMP_PATH}/qrcode_init.png"
   [ -f "${TMP_PATH}/qrcode_init.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode_init.png" >/dev/null 2>/dev/null || true

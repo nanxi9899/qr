@@ -17,7 +17,7 @@ BUS=$(getBus "${LOADER_DISK}")
 # Print text centralized
 clear
 [ -z "${COLUMNS}" ] && COLUMNS=50
-TITLE="$(printf "$(TEXT "Welcome to %s")" "${QR_TITLE}")"
+TITLE="$(printf "$(TEXT "Welcome to %s")" "$([ -z "${QR_RELEASE}" ] && echo "${QR_TITLE}" || echo "${QR_TITLE}(${QR_RELEASE})")")"
 printf "\033[1;44m%*s\n" ${COLUMNS} ""
 printf "\033[1;44m%*s\033[A\n" ${COLUMNS} ""
 printf "\033[1;32m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
@@ -29,16 +29,13 @@ printf "\033[1;33m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
 
 # Check if QNAP ramdisk changed, patch it if necessary
 INITRD_HASH="$(readConfigKey "initrd-hash" "${USER_CONFIG_FILE}")"
-INITRD_HASH_CUR="$(sha256sum "${ORI_INITRD_FILE}" | awk '{print $1}')"
-if [ -f ${PART1_PATH}/.build -o "${INITRD_HASH_CUR}" != "${INITRD_HASH}" ]; then
+if [ -f ${PART1_PATH}/.build -o "$(sha256sum "${ORI_INITRD_FILE}" | awk '{print $1}')" != "${INITRD_HASH}" ]; then
   echo -e "\033[1;43m$(TEXT "QNAP initrd changed")\033[0m"
   ${WORK_PATH}/patch.sh
   if [ $? -ne 0 ]; then
     echo -e "\033[1;43m$(TEXT "initrd not patched,\nPlease upgrade the bootloader version and try again.\nPatch error:\n")$(cat "${LOG_FILE}")\033[0m"
     exit 1
   fi
-  # Update SHA256 hash
-  writeConfigKey "initrd-hash" "${INITRD_HASH_CUR}" "${USER_CONFIG_FILE}"
 fi
 [ -f ${PART1_PATH}/.build ] && rm -f ${PART1_PATH}/.build
 
@@ -126,7 +123,7 @@ else
       fi
     done
     if [ -n "${MSG}" ]; then
-      echo -en "\r${MSG}$(TEXT "connected.")\n"
+      echo -en "\r${MSG}$(TEXT "connected.")                  \n"
       break
     fi
     COUNT=$((${COUNT} + 1))
@@ -136,6 +133,7 @@ else
   echo "$(TEXT "Waiting IP.")"
   for N in ${ETHX}; do
     COUNT=0
+    /etc/init.d/S41dhcpcd restart >/dev/null 2>&1 || true
     DRIVER=$(ls -ld /sys/class/net/${N}/device/driver 2>/dev/null | awk -F '/' '{print $NF}')
     echo -en "${N}(${DRIVER}): "
     while true; do
@@ -154,7 +152,11 @@ else
       COUNT=$((${COUNT} + 1))
       IP="$(getIP ${N})"
       if [ -n "${IP}" ]; then
-        echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s/\033[0m to connect the QNAP via web.")" "${IP}")\n"
+        if [[ "${IP}" =~ ^169\.254\..* ]]; then
+          echo -en "\r${N}(${DRIVER}): $(TEXT "LINK LOCAL (No DHCP server detected.)")\n"
+        else
+          echo -en "\r${N}(${DRIVER}): $(printf "$(TEXT "Access \033[1;34mhttp://%s/\033[0m to connect the QNAP via web.")" "${IP}")\n"
+        fi
         break
       fi
       echo -n "."
@@ -191,16 +193,10 @@ else
   fi
 
   # Executes QNAP kernel via KEXEC
-  KVER=5
-  if [ "${KVER:0:1}" = "3" -a ${EFI} -eq 1 ]; then
-    echo -e "\033[1;33m$(TEXT "Warning, running kexec with --noefi param, strange things will happen!!")\033[0m"
-    kexec --noefi -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
-  else
-    kexec -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
-  fi
+  kexec -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
   echo -e "\033[1;37m$(TEXT "Booting ...")\033[0m"
   for T in $(w 2>/dev/null | grep -v "TTY" | awk -F' ' '{print $2}'); do
-    echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
+    [ -w "/dev/${T}" ] && echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
   done
 
   # Clear logs for dbgutils addons

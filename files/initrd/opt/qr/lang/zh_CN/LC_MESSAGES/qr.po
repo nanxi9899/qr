@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: QR\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-03-14 05:14+0800\n"
+"POT-Creation-Date: 2024-05-08 14:38+0800\n"
 "PO-Revision-Date: 2024-05-08 15:04+0800\n"
 "Last-Translator: Ing <wjz304>\n"
 "Language-Team: Chinese (simplified) <i18n-zh@RROrg>\n"
@@ -609,10 +609,6 @@ msgstr "磁盘 %s 的大小小于 1GB，无法克隆!"
 #: menu.sh:1145
 msgid "Warning:\\nDisk %s will be formatted and written to the bootloader. Please confirm that important data has been backed up. \\nDo you want to continue?"
 msgstr "警告:\\n磁盘 %s 将被格式化并写入引导程序. 请确认重要数据已备份. \\n是否继续?"
-
-#: menu.sh:2081 menu.sh:2086 menu.sh:2091
-msgid "Can't mount %s."
-msgstr "无法安装 %s."
 
 #: menu.sh:1186
 msgid "Cloning ..."

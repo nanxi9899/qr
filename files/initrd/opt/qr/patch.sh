@@ -88,29 +88,29 @@ for F in $(ls ${INITRD_PATH}/etc/model_*.conf 2>/dev/null); do
   break
 done
 
-LOADER_DISK="$(blkid | grep 'LABEL="QR8_BOOTLOADER"' | cut -d8 -f1)"
-LOADER_ID_BUS="$(udevadm info --query property --name ${LOADER_DISK} | grep ID_BUS | cut -d= -f2)"
+LOADER_ID_BUS="$(getBus "${LOADER_DISK}")"
 LOADER_DEVPATH="$(DEVPATH2FULLPATH $(udevadm info --query property --name ${LOADER_DISK} | grep DEVPATH | cut -d= -f2))"
 LOADER_DEV_BUS="${LOADER_DEVPATH%%/*}"
 [ ${#LOADER_DEVPATH} -gt 7 ] && LOADER_SUB_BUS="${LOADER_DEVPATH##*/}" || LOADER_SUB_BUS=""
 [ -n "${LOADER_SUB_BUS}" ] && LOADER_PHY_SLOT="$(lspci -vvv -s ${LOADER_SUB_BUS} 2>/dev/null | grep "Physical Slot" | awk '{print $NF}' | awk -F'-' '{printf $1}')" || LOADER_PHY_SLOT=""
-if [ "${LOADER_ID_BUS}" = "ata" ]; then
+if [ "${LOADER_ID_BUS}" = "sata" ]; then
+  LOADER_ID_BUS="ata"
   LOADER_DEV_PORT=$(($(cat /sys$(udevadm info --query property --name ${LOADER_DISK} | grep DEVPATH | cut -d= -f2)/../../../../../ata_port/ata*/port_no) - 1))
 elif [ "${LOADER_ID_BUS}" = "usb" ]; then
   LOADER_DEV_PORT=$(udevadm info --query property --name ${LOADER_DISK} | grep DEVPATH | cut -d= -f2 | cut -d'-' -f2 | cut -d'/' -f1)
 else
-  LOADER_DEV_PORT=0
+  LOADER_DEV_PORT=""
 fi
 # [Boot Enclosure]
 ${SETCFG} "Boot Enclosure" "VENDOR" "QNAP" -f "${MODEL_CONF}"
 ${SETCFG} "Boot Enclosure" "MODEL" "BOOT" -f "${MODEL_CONF}"
 ${SETCFG} "Boot Enclosure" "MAX_DISK_NUM" 1 -f "${MODEL_CONF}"
-${SETCFG} "Boot Enclosure" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
+#${SETCFG} "Boot Enclosure" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
 # [Boot Disk 1]
 QLOADER_DEV_BUS="$(PCIPATH2QNAPPATH ${LOADER_DEV_BUS})"
 [ -n "${LOADER_SUB_BUS}" ] && QLOADER_DEV_BRIDGE_BUS="$(PCIPATH2QNAPPATH ${LOADER_SUB_BUS})"
 ${SETCFG} "Boot Disk 1" "DEV_BUS" "${QLOADER_DEV_BUS}" -f "${MODEL_CONF}"
-#${SETCFG} "Boot Disk 1" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
+${SETCFG} "Boot Disk 1" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
 [ -n "${LOADER_DEV_PORT}" ] && ${SETCFG} "Boot Disk 1" "DEV_PORT" "${LOADER_DEV_PORT}" -f "${MODEL_CONF}"
 #[ -n "${LOADER_PHY_SLOT}" ] && ${SETCFG} "Boot Disk 1" "PCI_SWITCH_PORT" "${LOADER_PHY_SLOT}" -f "${MODEL_CONF}"
 [ -n "${LOADER_SUB_BUS}" ] && ${SETCFG} "Boot Disk 1" "DEV_BRIDGE_BUS" "${QLOADER_DEV_BRIDGE_BUS}" -f "${MODEL_CONF}"

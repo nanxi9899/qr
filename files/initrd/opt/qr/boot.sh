@@ -44,9 +44,8 @@ MODELNAME="$(readConfigKey "modelName" "${USER_CONFIG_FILE}")"
 VERSION="$(readConfigKey "version" "${USER_CONFIG_FILE}")"
 SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
 
-mkdir -p /mnt/SN
-mount ${LOADER_DISK}5 /mnt/SN && echo -ne "[main]\nserial = ${SN}\n" >/mnt/SN/usbdom.conf
-sync && umount ${LOADER_DISK}5
+echo -ne "[main]\nserial = ${SN}\n" >${PART5_PATH}/usbdom.conf
+sync 
 
 DMI="$(dmesg 2>/dev/null | grep -i "DMI:" | sed 's/\[.*\] DMI: //i')"
 CPU="$(echo $(cat /proc/cpuinfo 2>/dev/null | grep 'model name' | uniq | awk -F':' '{print $2}'))"

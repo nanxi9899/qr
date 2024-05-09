@@ -25,7 +25,8 @@ extract_rootfs2() {
 if [ $# -gt 0 ]; then
   case $1 in
   --get_boot_pd)
-    echo "$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1 | cut -d2 -f1)"
+    _part2="$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1 | cut -d'/' -f3)"
+    echo "/dev/$(ls -d /sys/block/*/${_part2} 2>/dev/null | cut -d'/' -f4)"
     ;;
   --get_boot_pd_part)
     _index=$(($(echo $2 | sed 's/.*,obj_index=//g') + 2))

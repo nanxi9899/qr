@@ -42,14 +42,10 @@ fi
 # Load necessary variables
 MODELNAME="$(readConfigKey "modelName" "${USER_CONFIG_FILE}")"
 VERSION="$(readConfigKey "version" "${USER_CONFIG_FILE}")"
-SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
-
-echo -ne "[main]\nserial = ${SN}\n" >${PART5_PATH}/usbdom.conf
-sync 
 
 DMI="$(dmesg 2>/dev/null | grep -i "DMI:" | sed 's/\[.*\] DMI: //i')"
 CPU="$(echo $(cat /proc/cpuinfo 2>/dev/null | grep 'model name' | uniq | awk -F':' '{print $2}'))"
-MEM="$(free -m 2>/dev/null | grep -i mem | awk '{print $2}') MB"
+MEM="$(awk '/MemTotal:/ {printf "%.0f", $2 / 1024}' /proc/meminfo 2>/dev/null) MB"
 
 echo -e "$(TEXT "Model:") \033[1;36m${MODELNAME}\033[0m"
 echo -e "$(TEXT "Build:") \033[1;36m${VERSION}\033[0m"
@@ -67,6 +63,14 @@ for D in $(lsblk -dpno NAME); do
 done
 [ ${HASATA} = "0" ] && echo -e "\033[1;33m*** $(TEXT "Please insert at least one sata/scsi disk for system installation, except for the bootloader disk.") ***\033[0m"
 
+
+SN="$(readConfigKey "sn" "${USER_CONFIG_FILE}")"
+KERNELPANIC="$(readConfigKey "kernelpanic" "${USER_CONFIG_FILE}")"
+MODBLACKLIST="$(readConfigKey "modblacklist" "${USER_CONFIG_FILE}")"
+
+echo -ne "[main]\nserial = ${SN}\n" >${PART5_PATH}/usbdom.conf
+sync 
+
 declare -A CMDLINE
 if grep -q "qnap_recovery_mode=1" /proc/cmdline; then
   CMDLINE['qnap_recovery_mode']="1"
@@ -76,13 +80,16 @@ if [ ${EFI} -eq 1 ]; then
 else
   CMDLINE['noefi']=""
 fi
-CMDLINE['panic']="${KERNELPANIC:-0}"
+CMDLINE['earlyprintk']=""
+CMDLINE['earlycon']="uart8250,io,0x3f8,115200n8"
 CMDLINE['console']="tty0"
-CMDLINE['no_console_suspend']="1"
 CMDLINE['consoleblank']="0"
+CMDLINE['no_console_suspend']="1"
 CMDLINE['root']="/dev/ram0 rw"
 CMDLINE['loglevel']="15"
 CMDLINE['log_buf_len']="32M"
+CMDLINE['panic']="${KERNELPANIC:-0}"
+CMDLINE['modprobe.blacklist']="${MODBLACKLIST}"
 
 # Read cmdline
 while IFS=': ' read KEY VALUE; do
@@ -103,11 +110,13 @@ DIRECT="$(readConfigKey "directboot" "${USER_CONFIG_FILE}")"
 if [ "${DIRECT}" = "true" ]; then
   CMDLINE_DIRECT=$(echo ${CMDLINE_LINE} | sed 's/>/\\\\>/g') # Escape special chars
   grub-editenv ${USER_GRUBENVFILE} set qnap_cmdline="${CMDLINE_DIRECT}"
-  echo -e "\033[1;33m$(TEXT "Reboot to boot directly in QNAP")\033[0m"
   grub-editenv ${USER_GRUBENVFILE} set next_entry="direct"
+  echo -e "\033[1;33m$(TEXT "Reboot to boot directly in QNAP")\033[0m"
   reboot
   exit 0
 else
+  grub-editenv ${USER_GRUBENVFILE} unset dsm_cmdline
+  grub-editenv ${USER_GRUBENVFILE} unset next_entry
   ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
   echo "$(printf "$(TEXT "Detected %s network cards.")" "$(echo ${ETHX} | wc -w)")"
   echo -en "$(TEXT "Checking Connect.")"
@@ -129,10 +138,12 @@ else
     echo -n "."
     sleep 1
   done
+
+  [ ! -f /var/run/dhcpcd/pid ] && /etc/init.d/S41dhcpcd restart >/dev/null 2>&1 || true
+
   echo "$(TEXT "Waiting IP.")"
   for N in ${ETHX}; do
     COUNT=0
-    /etc/init.d/S41dhcpcd restart >/dev/null 2>&1 || true
     DRIVER=$(ls -ld /sys/class/net/${N}/device/driver 2>/dev/null | awk -F '/' '{print $NF}')
     echo -en "${N}(${DRIVER}): "
     while true; do
@@ -164,12 +175,12 @@ else
   done
   BOOTWAIT="$(readConfigKey "bootwait" "${USER_CONFIG_FILE}")"
   [ -z "${BOOTWAIT}" ] && BOOTWAIT=10
-  w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WB
+  busybox w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WB
   MSG=""
   while test ${BOOTWAIT} -ge 0; do
     MSG="$(printf "\033[1;33m$(TEXT "%2ds (Changing access(ssh/web) status will interrupt boot)")\033[0m" "${BOOTWAIT}")"
     echo -en "\r${MSG}"
-    w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WC
+    busybox w 2>/dev/null | awk '{print $1" "$2" "$4" "$5" "$6}' >WC
     if ! diff WB WC >/dev/null 2>&1; then
       echo -en "\r\033[1;33m$(TEXT "access(ssh/web) status has changed and booting is interrupted.")\033[0m\n"
       rm -f WB WC
@@ -194,14 +205,26 @@ else
   # Executes QNAP kernel via KEXEC
   kexec -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
   echo -e "\033[1;37m$(TEXT "Booting ...")\033[0m"
-  for T in $(w 2>/dev/null | grep -v "TTY" | awk -F' ' '{print $2}'); do
+  # show warning message
+  for T in $(busybox w 2>/dev/null | grep -v 'TTY' | awk '{print $2}'); do
     [ -w "/dev/${T}" ] && echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
   done
 
   # Clear logs for dbgutils addons
   # rm -rf "${PART1_PATH}/logs" >/dev/null 2>&1 || true
 
+  # Unload all network interfaces
+  for D in $(readlink /sys/class/net/*/device/driver); do rmmod -f "$(basename ${D})" 2>/dev/null || true; done
+
+  # Unload all graphics drivers
+  # for D in $(readlink /sys/class/drm/*/device/driver); do rmmod -f "$(basename ${D})" 2>/dev/null || true; done
+  for D in $(lsmod | grep -E '^(nouveau|amdgpu|radeon|i915)' | awk '{print $1}'); do rmmod -f "${D}" 2>/dev/null || true; done
+  for I in $(find /sys/devices -name uevent -exec bash -c 'cat {} 2>/dev/null | grep -Eq "PCI_CLASS=0?30[0|1|2]00" && dirname {}' \;); do
+    [ -e ${I}/reset ] && cat ${I}/vendor >/dev/null | grep -iq 0x10de && echo 1 >${I}/reset || true # Proc open nvidia driver when booting
+  done
+
+  # Reboot
   KERNELWAY="$(readConfigKey "kernelway" "${USER_CONFIG_FILE}")"
-  [ "${KERNELWAY}" = "kexec" ] && kexec -i -a -e || poweroff
+  [ "${KERNELWAY}" = "kexec" ] && kexec -a -e || poweroff
   exit 0
 fi

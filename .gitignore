@@ -1,5 +1,7 @@
 !.gitkeep
 .vscode
+/qr
+/qr.env
 qr*.img
 qr*.vmdk
 *.zip
@@ -10,6 +12,10 @@ qr*.vmdk
 
 tests
 Changelog*
+
+ovftool*
+OVA*
+**.ova
 
 files/mnt/p1/.locale
 files/mnt/p1/grub_cksum.syno

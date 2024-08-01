@@ -116,14 +116,14 @@ function modelMenu() {
     return 1
   fi
   if [ -z "${1}" ]; then
-    DIALOG \
-      --menu "$(TEXT "Choose the model")" 0 0 0 --file "${TMP_PATH}/menu" \
+    DIALOG --title "$(TEXT "Model")" \
+      --menu "$(TEXT "Choose the model")" 0 0 20 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
-    [ $? -ne 0 ] && return 1
+    [ $? -ne 0 ] && return 0
     resp=$(cat ${TMP_PATH}/resp)
-    [ -z "${resp}" ] && return
+    [ -z "${resp}" ] && return 1
   else
-    if ! grep -q "^${1} " "${TMP_PATH}/menu"; then return 1; fi
+    grep -qw "^${1} " "${TMP_PATH}/menu" || return 1
     resp="${1}"
   fi
   # If user change model, clean build* and pat* and SN
@@ -192,7 +192,7 @@ function versionMenu() {
     return 1
   fi
   if [ -z "${1}" ]; then
-    DIALOG \
+    DIALOG --title "$(TEXT "Version")" \
       --no-items --menu "$(TEXT "Choose a version")" 0 0 0 --file "${TMP_PATH}/menu" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && return 1
@@ -328,7 +328,7 @@ function addonMenu() {
         MSG+="$(TEXT "This feature is only available when accessed via ssh (Requires a terminal that supports ZModem protocol).\n")"
         DIALOG --title "$(TEXT "Addons")" \
           --msgbox "${MSG}" 0 0
-        return
+        continue
       fi
       DIALOG --title "$(TEXT "Addons")" \
         --msgbox "$(TEXT "Please upload the *.addons file.")" 0 0
@@ -351,7 +351,7 @@ function addonMenu() {
           DIALOG --title "$(TEXT "Addons")" \
             --yesno "$(TEXT "The addon already exists. Do you want to overwrite it?")" 0 0
           RET=$?
-          [ ${RET} -eq 0 ] && return
+          [ ${RET} -ne 0 ] && return
         fi
         ADDON="$(untarAddon "${TMP_UP_PATH}/${USER_FILE}")"
         if [ -n "${ADDON}" ]; then
@@ -387,6 +387,7 @@ function moduleMenu() {
       u "$(TEXT "Upload a external module")" \
       p "$(TEXT "Priority use of official drivers:") \Z4${ODP}\Zn" \
       f "$(TEXT "Edit modules that need to be copied to QNAP")" \
+      b "$(TEXT "modprobe blacklist")" \
       e "$(TEXT "Exit")" \
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
@@ -472,7 +473,7 @@ function moduleMenu() {
       MSG+="$(TEXT "Do you want to continue?")"
       DIALOG --title "$(TEXT "Modules")" \
         --yesno "${MSG}" 0 0
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       DIALOG --title "$(TEXT "Modules")" \
         --msgbox "$(TEXT "Please upload the *.ko file.")" 0 0
       TMP_UP_PATH=${TMP_PATH}/users
@@ -512,13 +513,35 @@ function moduleMenu() {
       while true; do
         DIALOG --title "$(TEXT "Edit with caution")" \
           --editbox "${TMP_PATH}/modulelist.tmp" 0 0 2>"${TMP_PATH}/modulelist.user"
-        [ $? -ne 0 ] && return
+        [ $? -ne 0 ] && break
         [ ! -d "${USER_UP_PATH}" ] && mkdir -p "${USER_UP_PATH}"
         mv -f "${TMP_PATH}/modulelist.user" "${USER_UP_PATH}/modulelist"
         dos2unix "${USER_UP_PATH}/modulelist"
+        touch ${PART1_PATH}/.build
         break
       done
-      touch ${PART1_PATH}/.build
+      ;;
+    b)
+      # modprobe.blacklist
+      MSG=""
+      MSG+="$(TEXT "The blacklist is used to prevent the kernel from loading specific modules.\n")"
+      MSG+="$(TEXT "The blacklist is a list of module names separated by ','.\n")"
+      MSG+="$(TEXT "For example: \Z4evbug,cdc_ether\Zn\n")"
+      while true; do
+        modblacklist="$(readConfigKey "modblacklist" "${USER_CONFIG_FILE}")"
+        DIALOG --title "$(TEXT "Modules")" \
+          --inputbox "${MSG}" 12 70 "${modblacklist}" \
+          2>${TMP_PATH}/resp
+        [ $? -ne 0 ] && break
+        VALUE="$(cat "${TMP_PATH}/resp")"
+        if [[ ${VALUE} = *" "* ]]; then
+          DIALOG --title "$(TEXT "Cmdline")" \
+            --yesno "$(TEXT "Invalid list, No spaces should appear, retry?")" 0 0
+          [ $? -eq 0 ] && continue || break
+        fi
+        writeConfigKey "modblacklist" "${VALUE}" "${USER_CONFIG_FILE}"
+        break
+      done
       ;;
     e)
       break
@@ -552,12 +575,26 @@ function cmdlineMenu() {
       MSG+="$(TEXT " * \Z4libata.force=noncq\Zn\n    Disable NCQ for all SATA ports.\n")"
       MSG+="$(TEXT " * \Z4i915.enable_guc=2\Zn\n    Enable the GuC firmware on Intel graphics hardware.(value: 1,2 or 3)\n")"
       MSG+="$(TEXT " * \Z4i915.max_vfs=7\Zn\n    Set the maximum number of virtual functions (VFs) that can be created for Intel graphics hardware.\n")"
+      MSG+="$(TEXT " * \Z4i915.modeset=0\Zn\n    Disable the kernel mode setting (KMS) feature of the i915 driver.\n")"
+      MSG+="$(TEXT " * \Z4apparmor.mode=complain\Zn\n    Set the AppArmor security module to complain mode.\n")"
+      MSG+="$(TEXT " * \Z4pci=nommconf\Zn\n    Disable the use of Memory-Mapped Configuration for PCI devices(use this parameter cautiously).\n")"
       MSG+="$(TEXT " * \Z4consoleblank=300\Zn\n    Set the console to auto turnoff display 300 seconds after no activity (measured in seconds).\n")"
-      MSG+="$(TEXT "\nEnter the parameter name and value you need to add.\n")"
-      LINENUM=$(($(echo -e "${MSG}" | wc -l) + 10))
+      MSG+="$(TEXT "Please enter the parameter key and value you need to add.\n")"
+
+      LINENUM=0
+      while read -r line; do LINENUM=$((LINENUM + 1 + ${#line} / 96)); done <<<"$(printf "${MSG}")" # When the width is 100, each line displays 96 characters.
+      LINENUM=$((${LINENUM:-0} + 9))                                                                # When there are 2 parameters, 9 is the minimum value to include 1 line of MSG.
+
+      DIALOG_MAXX=$(ttysize 2>/dev/null | awk '{print $1}')
+      DIALOG_MAXY=$(ttysize 2>/dev/null | awk '{print $2}')
+      if [ ${LINENUM:-0} -ge ${DIALOG_MAXY:-0} ]; then
+        MSG="$(TEXT "Please enter the parameter key and value you need to add.\n")"
+        LINENUM=9
+      fi
+
       while true; do
         DIALOG --title "$(TEXT "Cmdline")" \
-          --form "${MSG}" ${LINENUM:-16} 100 2 "Name:" 1 1 "" 1 10 85 0 "Value:" 2 1 "" 2 10 85 0 \
+          --form "${MSG}" ${LINENUM:-9} 100 2 "Name:" 1 1 "" 1 10 85 0 "Value:" 2 1 "" 2 10 85 0 \
           2>"${TMP_PATH}/resp"
         RET=$?
         case ${RET} in
@@ -567,7 +604,7 @@ function cmdlineMenu() {
           if [ -z "${NAME//\"/}" ]; then
             DIALOG --title "$(TEXT "Cmdline")" \
               --yesno "$(TEXT "Invalid parameter name, retry?")" 0 0
-            [ $? -eq 0 ] && break
+            [ $? -eq 0 ] && continue || break
           fi
           writeConfigKey "cmdline.\"${NAME//\"/}\"" "${VALUE}" "${USER_CONFIG_FILE}"
           break
@@ -667,7 +704,7 @@ function extractQnapFiles() {
     fi
     mkdir -p "${PART8_PATH}/dl"
 
-    echo -n "$(printf "$(TEXT "Downloading %s ...")" "${ZIPFILE}")"
+    echo "$(printf "$(TEXT "Downloading %s ...")" "${ZIPFILE}")"
     # Check disk space left
     SPACELEFT=$(df --block-size=1 ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
     # Discover remote file size
@@ -944,7 +981,7 @@ function setWirelessAccount() {
       if [ -z "${SSID}" -o -z "${PSK}" ]; then
         DIALOG --title "$(TEXT "Advanced")" \
           --yesno "$(TEXT "Invalid SSID/PSK, retry?")" 0 0
-        [ $? -eq 0 ] && break
+        [ $? -eq 0 ] && continue || break
       fi
       (
         rm -f ${PART1_PATH}/wpa_supplicant.conf
@@ -1066,13 +1103,13 @@ function showDisksInfo() {
 # Format disk
 function formatDisks() {
   rm -f "${TMP_PATH}/opts"
-  while read KNAME ID PKNAME; do
+  while read KNAME ID SIZE TYPE PKNAME; do
     [ -z "${KNAME}" ] && continue
     [[ "${KNAME}" = /dev/md* ]] && continue
     [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
     [ -z "${ID}" ] && ID="Unknown"
-    echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -pno KNAME,ID,PKNAME)
+    printf "\"%s\" \"%-6s %-4s %s\" \"off\"\n" "${KNAME}" "${SIZE}" "${TYPE}" "${ID}" >>"${TMP_PATH}/opts"
+  done <<<$(lsblk -pno KNAME,ID,SIZE,TYPE,PKNAME)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1087,12 +1124,12 @@ function formatDisks() {
   DIALOG --title "$(TEXT "Advanced")" \
     --yesno "$(TEXT "Warning:\nThis operation is irreversible. Please backup important data. Do you want to continue?")" 0 0
   [ $? -ne 0 ] && return
-  if [ $(ls /dev/md* 2>/dev/null | wc -l) -gt 0 ]; then
+  if [ $(ls /dev/md[0-9]* 2>/dev/null | wc -l) -gt 0 ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --yesno "$(TEXT "Warning:\nThe current hds is in raid, do you still want to format them?")" 0 0
     [ $? -ne 0 ] && return
-    for I in $(ls /dev/md* 2>/dev/null); do
-      mdadm -S "${I}"
+    for I in $(ls /dev/md[0-9]* 2>/dev/null); do
+      mdadm -S "${I}" >/dev/null 2>&1
     done
   fi
   for I in ${RESP}; do
@@ -1120,11 +1157,11 @@ function tryRecoveryQNAP() {
 # Clone bootloader disk
 function cloneBootloaderDisk() {
   rm -f "${TMP_PATH}/opts"
-  while read KNAME ID PKNAME; do
+  while read KNAME ID SIZE PKNAME; do
     [ -z "${KNAME}" -o -z "${ID}" ] && continue
     [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
-    echo "\"${KNAME}\" \"${ID}\" \"off\"" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -dpno KNAME,ID,PKNAME)
+    printf "\"%s\" \"%-6s %s\" \"off\"\n" "${KNAME}" "${SIZE}" "${ID}" >>"${TMP_PATH}/opts"
+  done <<<$(lsblk -dpno KNAME,ID,SIZE,PKNAME)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1160,7 +1197,7 @@ function cloneBootloaderDisk() {
     gzip -dc "${WORK_PATH}/grub.img.gz" | dd of="${RESP}" bs=1M conv=fsync status=progress
     hdparm -z "${RESP}" # reset disk cache
     fdisk -l "${RESP}"
-    sleep 3
+    sleep 1
 
     NEW_BLDISK_P1="$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep -v 'QTS_BOOT_' | grep 'QTS_BOOT' | awk '{print $1}')"
     NEW_BLDISK_P2="$(lsblk "${RESP}" -pno KNAME,LABEL 2>/dev/null | grep 'QTS_BOOT_PART2' | awk '{print $1}')"
@@ -1272,6 +1309,73 @@ function cloneBootloaderDisk() {
   return
 }
 
+function reportBugs() {
+  MSG=""
+  SYSLOG=0
+  DSMROOTS="$(findDSMRoot)"
+  if [ -n "${DSMROOTS}" ]; then
+    mkdir -p "${TMP_PATH}/mdX"
+    for I in ${DSMROOTS}; do
+      mount -t ext4 "${I}" "${TMP_PATH}/mdX"
+      [ $? -ne 0 ] && continue
+      mkdir -p "${TMP_PATH}/logs/md0/log"
+      cp -rf ${TMP_PATH}/mdX/.log.junior "${TMP_PATH}/logs/md0"
+      cp -rf ${TMP_PATH}/mdX/var/log/messages ${TMP_PATH}/mdX/var/log/*.log "${TMP_PATH}/logs/md0/log"
+      SYSLOG=1
+      umount "${TMP_PATH}/mdX"
+    done
+    rm -rf "${TMP_PATH}/mdX"
+  fi
+  if [ ${SYSLOG} -eq 1 ]; then
+    MSG+="$(TEXT "Find the system logs!\n")"
+  else
+    MSG+="$(TEXT "Not Find system logs!\n")"
+  fi
+
+  PSTORE=0
+  if [ -n "$(ls /sys/fs/pstore)" ]; then
+    mkdir -p "${TMP_PATH}/logs/pstore"
+    cp -rf /sys/fs/pstore/* "${TMP_PATH}/logs/pstore"
+    zlib-flate -uncompress </sys/fs/pstore/*.z >"${TMP_PATH}/logs/pstore/ps.log" 2>/dev/null
+    PSTORE=1
+  fi
+  if [ ${PSTORE} -eq 1 ]; then
+    MSG+="$(TEXT "Find the pstore logs!\n")"
+  else
+    MSG+="$(TEXT "Not Find pstore logs!\n")"
+  fi
+
+  ADDONS=0
+  if [ -d "${PART1_PATH}/logs" ]; then
+    mkdir -p "${TMP_PATH}/logs/addons"
+    cp -rf "${PART1_PATH}/logs"/* "${TMP_PATH}/logs/addons"
+    ADDONS=1
+  fi
+  if [ ${ADDONS} -eq 1 ]; then
+    MSG+="$(TEXT "Find the addons logs!\n")"
+  else
+    MSG+="$(TEXT "Not Find addons logs!\n")"
+    MSG+="$(TEXT "Please do as follows:\n")"
+    MSG+="$(TEXT " 1. Add dbgutils in addons and rebuild.\n")"
+    MSG+="$(TEXT " 2. Wait 10 minutes after booting.\n")"
+    MSG+="$(TEXT " 3. Reboot into RR and go to this option.\n")"
+  fi
+
+  rm -f "${TMP_PATH}/logs.tar.gz"
+  tar -czf "${TMP_PATH}/logs.tar.gz" -C "${TMP_PATH}" logs
+
+  if [ -z "${SSH_TTY}" ]; then # web
+    mv -f "${TMP_PATH}/logs.tar.gz" "/var/www/data/logs.tar.gz"
+    URL="http://$(getIP)/logs.tar.gz"
+    MSG+="$(printf "$(TEXT "Please via %s to download the logs,\nAnd go to github to create an issue and upload the logs.")" "${URL}")"
+  else
+    sz -be -B 536870912 "${TMP_PATH}/logs.tar.gz"
+    MSG+="$(TEXT "Please go to github to create an issue and upload the logs.")"
+  fi
+  DIALOG --title "$(TEXT "Advanced")" \
+    --msgbox "${MSG}" 0 0
+}
+
 ###############################################################################
 # Set proxy
 # $1 - KEY
@@ -1318,7 +1422,7 @@ function setProxy() {
 ###############################################################################
 # Advanced menu
 function advancedMenu() {
-  NEXT="l"
+  NEXT="q"
   while true; do
     rm -f "${TMP_PATH}/menu"
     echo "q \"$(TEXT "Switch direct boot:") \Z4${DIRECTBOOT}\Zn\"" >>"${TMP_PATH}/menu"
@@ -1363,9 +1467,9 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --default-item "${BOOTIPWAIT}" --no-items --menu "$(TEXT "Choose a time(seconds)")" 0 0 0 ${ITEMS} \
         2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       resp=$(cat ${TMP_PATH}/resp 2>/dev/null)
-      [ -z "${resp}" ] && return
+      [ -z "${resp}" ] && continue
       BOOTIPWAIT=${resp}
       writeConfigKey "bootipwait" "${BOOTIPWAIT}" "${USER_CONFIG_FILE}"
       NEXT="i"
@@ -1375,9 +1479,9 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --default-item "${BOOTWAIT}" --no-items --menu "$(TEXT "Choose a time(seconds)")" 0 0 0 ${ITEMS} \
         2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       resp=$(cat ${TMP_PATH}/resp 2>/dev/null)
-      [ -z "${resp}" ] && return
+      [ -z "${resp}" ] && continue
       BOOTWAIT=${resp}
       writeConfigKey "bootwait" "${BOOTWAIT}" "${USER_CONFIG_FILE}"
       NEXT="w"
@@ -1395,9 +1499,9 @@ function advancedMenu() {
       DIALOG --title "$(TEXT "Advanced")" \
         --default-item "${KERNELPANIC}" --menu "$(TEXT "Choose a time(seconds)")" 0 0 0 --file "${TMP_PATH}/opts" \
         2>${TMP_PATH}/resp
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       resp=$(cat ${TMP_PATH}/resp 2>/dev/null)
-      [ -z "${resp}" ] && return
+      [ -z "${resp}" ] && continue
       KERNELPANIC=${resp}
       writeConfigKey "kernelpanic" "${KERNELPANIC}" "${USER_CONFIG_FILE}"
       NEXT="n"
@@ -1446,35 +1550,13 @@ function advancedMenu() {
       NEXT="e"
       ;;
     v)
-      if [ -d "${PART1_PATH}/logs" ]; then
-        rm -f "${TMP_PATH}/logs.tar.gz"
-        tar -czf "${TMP_PATH}/logs.tar.gz" -C "${PART1_PATH}" logs
-        if [ -z "${SSH_TTY}" ]; then # web
-          mv -f "${TMP_PATH}/logs.tar.gz" "/var/www/data/logs.tar.gz"
-          URL="http://$(getIP)/logs.tar.gz"
-          DIALOG --title "$(TEXT "Advanced")" \
-            --msgbox "$(printf "$(TEXT "Please via %s to download the logs,\nAnd go to github to create an issue and upload the logs.")" "${URL}")" 0 0
-        else
-          sz -be -B 536870912 "${TMP_PATH}/logs.tar.gz"
-          DIALOG --title "$(TEXT "Advanced")" \
-            --msgbox "$(TEXT "Please go to github to create an issue and upload the logs.")" 0 0
-        fi
-      else
-        MSG=""
-        MSG+="$(TEXT "\Z1No logs found!\Zn\n\n")"
-        MSG+="$(TEXT "Please do as follows:\n")"
-        MSG+="$(TEXT " 1. Add dbgutils in addons and rebuild.\n")"
-        MSG+="$(TEXT " 2. Wait 10 minutes after booting.\n")"
-        MSG+="$(TEXT " 3. Reboot into QR and go to this option.\n")"
-        DIALOG --title "$(TEXT "Advanced")" \
-          --msgbox "${MSG}" 0 0
-      fi
+      reportBugs
       NEXT="e"
       ;;
     o)
       DIALOG --title "$(TEXT "Advanced")" \
         --yesno "$(TEXT "This option only installs opkg package management, allowing you to install more tools for use and debugging. Do you want to continue?")" 0 0
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       rm -f "${LOG_FILE}"
       while true; do
         wget http://bin.entware.net/x64-k3.2/installer/generic.sh -O "generic.sh" >"${LOG_FILE}"
@@ -1500,7 +1582,7 @@ function advancedMenu() {
     p)
       DIALOG --title "$(TEXT "Advanced")" \
         --yesno "$(TEXT "Warning:\nDo not terminate midway, otherwise it may cause damage to the QR. Do you want to continue?")" 0 0
-      [ $? -ne 0 ] && return
+      [ $? -ne 0 ] && continue
       DIALOG --title "$(TEXT "Advanced")" \
         --infobox "$(TEXT "Saving ...\n(It usually takes 5-10 minutes, please be patient and wait.)")" 0 0
       RDXZ_PATH="${TMP_PATH}/rdxz_tmp"
@@ -1514,8 +1596,9 @@ function advancedMenu() {
       cp -Rf "$(dirname ${WORK_PATH})" "${RDXZ_PATH}/"
       (
         cd "${RDXZ_PATH}"
-        find . 2>/dev/null | cpio -o -H newc -R root:root | xz --check=crc32 >"${QR_RAMDISK_FILE}"
-      ) || true
+        find . 2>/dev/null | cpio -o -H newc -R root:root | pv -n -s $(du -sb ${RDXZ_PATH} | awk '{print $1}') | xz -9 --check=crc32 >"${QR_RAMDISK_FILE}"
+      ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
+        --gauge "$(TEXT "Saving ...\n(It usually takes 5-10 minutes, please be patient and wait.)")" 8 100
       rm -rf "${RDXZ_PATH}"
       DIALOG --title "$(TEXT "Advanced")" \
         --msgbox ""$(TEXT "Save is complete.")"" 0 0
@@ -1625,7 +1708,7 @@ function downloadExts() {
   TAG=""
   if [ "${PRERELEASE}" = "true" ]; then
     # TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | pup 'a[class="Link--muted"] attr{href}' | grep ".zip" | head -1)"
-    TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | grep /refs/tags/.*\.zip | head -1 | sed -r 's/.*\/refs\/tags\/(.*)\.zip.*$/\1/')"
+    TAG="$(curl -skL --connect-timeout 10 "${PROXY}${3}/tags" | grep /refs/tags/.*\.zip | sed -r 's/.*\/refs\/tags\/(.*)\.zip.*$/\1/' | sort -rV | head -1)"
   else
     LATESTURL="$(curl -skL --connect-timeout 10 -w %{url_effective} -o /dev/null "${PROXY}${3}/releases/latest")"
     TAG="${LATESTURL##*/}"
@@ -1747,8 +1830,7 @@ function updateQR() {
   fi
   # Check conditions
   if [ -f "${TMP_PATH}/update/update-check.sh" ]; then
-    chmod +x "${TMP_PATH}/update/update-check.sh"
-    ${TMP_PATH}/update/update-check.sh
+    cat "${TMP_PATH}/update/update-check.sh" | bash
     if [ $? -ne 0 ]; then
       MSG="$(TEXT "The current version does not support upgrading to the latest update.zip. Please remake the bootloader disk!")"
       if [ "${2}" = "-1" ]; then
@@ -1783,13 +1865,15 @@ function updateQR() {
       mkdir -p "${TMP_PATH}/update/$(dirname "${VALUE}")"
       mv -f "${TMP_PATH}/update/$(basename "${KEY}")" "${TMP_PATH}/update/${VALUE}"
     fi
-    SIZENEW=$((${SIZENEW} + $(du -sm "${TMP_PATH}/update/${VALUE}" 2>/dev/null | awk '{print $1}')))
-    SIZEOLD=$((${SIZEOLD} + $(du -sm "${VALUE}" 2>/dev/null | awk '{print $1}')))
+    FSNEW=$(du -sm "${TMP_PATH}/update/${VALUE}" 2>/dev/null | awk '{print $1}')
+    FSOLD=$(du -sm "${VALUE}" 2>/dev/null | awk '{print $1}')
+    SIZENEW=$((${SIZENEW} + ${FSNEW:-0}))
+    SIZEOLD=$((${SIZEOLD} + ${FSOLD:-0}))
   done <<<$(readConfigMap "replace" "${TMP_PATH}/update/update-list.yml")
 
-  SIZESPL=$(df -m ${PART8_PATH} 2>/dev/null | awk 'NR==2 {print $4}')
+  SIZESPL=$(df -m "${PART8_PATH}" 2>/dev/null | awk 'NR==2 {print $4}')
   if [ ${SIZENEW:-0} -ge $((${SIZEOLD:-0} + ${SIZESPL:-0})) ]; then
-    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "${PART3_PATH}" "$((${SIZENEW} - ${SIZEOLD} - ${SIZESPL}))")"
+    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "${PART3_PATH}" "$((${SIZENEW:-0} - ${SIZEOLD:-0} - ${SIZESPL:-0}))")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -1842,7 +1926,10 @@ function updateQR() {
   else
     DIALOG --title "${T}" \
       --msgbox "${MSG}" 0 0
+    DIALOG --title "${T}" \
+      --infobox "$(TEXT "Reboot to QR")" 0 0
     rebootTo config
+    exit 0
   fi
 }
 
@@ -1883,7 +1970,7 @@ function updateAddons() {
   SIZEOLD="$(du -sm "${ADDONS_PATH}" 2>/dev/null | awk '{print $1}')"
   SIZESPL=$(df -m "${ADDONS_PATH}" 2>/dev/null | awk 'NR==2 {print $4}')
   if [ ${SIZENEW:-0} -ge $((${SIZEOLD:-0} + ${SIZESPL:-0})) ]; then
-    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "$(dirname "${ADDONS_PATH}")" "$((${SIZENEW} - ${SIZEOLD} - ${SIZESPL}))")"
+    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "$(dirname "${ADDONS_PATH}")" "$((${SIZENEW:-0} - ${SIZEOLD:-0} - ${SIZESPL:-0}))")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -1939,7 +2026,7 @@ function updateModules() {
   SIZEOLD="$(du -sm "${MODULES_PATH}" 2>/dev/null | awk '{print $1}')"
   SIZESPL=$(df -m "${MODULES_PATH}" 2>/dev/null | awk 'NR==2 {print $4}')
   if [ ${SIZENEW:-0} -ge $((${SIZEOLD:-0} + ${SIZESPL:-0})) ]; then
-    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "$(dirname "${MODULES_PATH}")" "$((${SIZENEW} - ${SIZEOLD} - ${SIZESPL}))")"
+    MSG="$(printf "$(TEXT "Failed to install due to insufficient remaning disk space on local hard drive, consider reallocate your disk %s with at least %sM.")" "$(dirname "${MODULES_PATH}")" "$((${SIZENEW:-0} - ${SIZEOLD:-0} - ${SIZESPL:-0}))")"
     if [ "${2}" = "-1" ]; then
       echo "${T} - ${MSG}"
     else
@@ -2103,14 +2190,10 @@ function updateMenu() {
 ###############################################################################
 function cleanCache() {
   if [ ! "${1}" = "-1" ]; then
-    (
-      rm -rfv "${PART8_PATH}/dl/"*
-      rm -rfv "${TMP_PATH}/"*
-    ) 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
+    rm -rfv "${PART8_PATH}/dl/"* 2>&1 | DIALOG --title "$(TEXT "Main menu")" \
       --progressbox "$(TEXT "Cleaning cache ...")" 20 100
   else
     rm -rfv "${PART8_PATH}/dl/"*
-    rm -rfv "${TMP_PATH}/"*
   fi
   return 0
 }
@@ -2128,6 +2211,10 @@ function notepadMenu() {
 
 ###############################################################################
 ###############################################################################
+if false && [ $(ps -ef | grep -v grep | grep -c "menu.sh") -gt 1 ]; then
+  echo "$(TEXT "Another instance of the menu.sh is running.")"
+  exit 1
+fi
 if [ $# -ge 1 ]; then
   $@
 else
@@ -2234,31 +2321,51 @@ else
     e)
       NEXT="e"
       while true; do
-        DIALOG \
-          --default-item ${NEXT} --menu "$(TEXT "Choose a action")" 0 0 0 \
-          p "$(TEXT "Poweroff")" \
-          r "$(TEXT "Reboot")" \
-          x "$(TEXT "Reboot to QR")" \
-          y "$(TEXT "Reboot to Recovery")" \
-          s "$(TEXT "Back to shell")" \
-          e "$(TEXT "Exit")" \
+        echo -n "" >"${TMP_PATH}/menu"
+        echo "p \"$(TEXT "Power off")\"" >>"${TMP_PATH}/menu"
+        echo "r \"$(TEXT "Reboot")\"" >>"${TMP_PATH}/menu"
+        echo "x \"$(TEXT "Reboot to QR")\"" >>"${TMP_PATH}/menu"
+        echo "y \"$(TEXT "Reboot to Recovery")\"" >>"${TMP_PATH}/menu"
+        if efibootmgr | grep -q "^Boot0000"; then
+          echo "b \"$(TEXT "Reboot to BIOS")\"" >>"${TMP_PATH}/menu"
+        fi
+        echo "s \"$(TEXT "Back to shell")\"" >>"${TMP_PATH}/menu"
+        echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
+
+        DIALOG --title "$(TEXT "Main menu")" \
+          --default-item ${NEXT} --menu "$(TEXT "Choose a action")" 0 0 0 --file "${TMP_PATH}/menu" \
           2>${TMP_PATH}/resp
         [ $? -ne 0 ] && break
         case "$(cat ${TMP_PATH}/resp)" in
         p)
+          DIALOG --title "$(TEXT "Main menu")" \
+            --infobox "$(TEXT "Power off")" 0 0
           poweroff
           exit 0
           ;;
         r)
+          DIALOG --title "$(TEXT "Main menu")" \
+            --infobox "$(TEXT "Reboot")" 0 0
           reboot
           exit 0
           ;;
         x)
+          DIALOG --title "$(TEXT "Main menu")" \
+            --infobox "$(TEXT "Reboot to QR")" 0 0
           rebootTo config
           exit 0
           ;;
         y)
+          DIALOG --title "$(TEXT "Main menu")" \
+            --infobox "$(TEXT "Reboot to Recovery")" 0 0
           rebootTo recovery
+          exit 0
+          ;;
+        b)
+          DIALOG --title "$(TEXT "Main menu")" \
+            --infobox "$(TEXT "Reboot to BIOS")" 0 0
+          efibootmgr -n 0000 >/dev/null 2>&1
+          reboot
           exit 0
           ;;
         s)

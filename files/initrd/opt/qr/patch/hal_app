@@ -34,11 +34,11 @@ if [ $# -gt 0 ]; then
     ;;
   --boot)
     idx=0
-    while [ "$idx" -lt "60" ]; do
+    while [ "${idx}" -lt "60" ]; do
       _boot_pd_part="$(blkid | grep QTS_BOOT_PART2 | cut -d: -f1)"
       [ -n "${_boot_pd_part}" ] && extract_rootfs2 "${_boot_pd_part}"
       [ -d /usr ] && break
-      idx=$(($idx + 1))
+      idx=$((${idx} + 1))
       sleep 1
     done
     ;;

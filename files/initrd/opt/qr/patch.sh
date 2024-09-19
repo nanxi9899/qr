@@ -171,7 +171,7 @@ done
 IDX=0
 ETH=$(cat /proc/net/dev 2>/dev/null | grep eth | awk -F':' '{print $1}')
 for I in ${ETH[@]}; do
-  EP=$(ethtool -i $I 2>/dev/null | grep bus-info | awk -F': ' '{print $2}')
+  EP=$(ethtool -i ${I} 2>/dev/null | grep bus-info | awk -F': ' '{print $2}')
   if ! $(lspci -s "${EP}" >/dev/null 2>&1); then continue; fi
   FULLPATH=$(lspci -PP -s ${EP} 2>/dev/null | awk -F' ' '{print $1}')
   DEV_BUS=${FULLPATH%%/*}

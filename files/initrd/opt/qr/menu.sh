@@ -104,9 +104,9 @@ function modelMenu() {
   fi
   echo -n "" >"${TMP_PATH}/menu"
   while IFS=':' read MODELID NAME TYPE; do
-    BAY="$(echo $DATA | jq -r --arg type "$TYPE" '.bayTypeList[] | select(.bayType == $type) | .bayName')"
+    BAY="$(echo "${DATA}" | jq -r --arg type "${TYPE}" '.bayTypeList[] | select(.bayType == $type) | .bayName')"
     echo "${MODELID} \"\Z1${NAME}\Zn \Z2${BAY}\Zn\"" >>"${TMP_PATH}/menu"
-  done <<<$(echo $DATA | jq -r '.modelList[] | select(.product_line_id == 1 and (.category_id == "1" or .category_id == "2")) | .modelID + ":" + .name + ":" + .type')
+  done <<<$(echo "${DATA}" | jq -r '.modelList[] | select(.product_line_id == 1 and (.category_id == "1" or .category_id == "2")) | .modelID + ":" + .name + ":" + .type')
   if [ ! -s "${TMP_PATH}/menu" ]; then
     if [ -z "${1}" ]; then
       MSG="$(TEXT "Network error, please check the network connection and try again.")"
@@ -129,9 +129,9 @@ function modelMenu() {
   # If user change model, clean build* and pat* and SN
   if [ "${MODELID}" != "${resp}" ]; then
     MODELID="${resp}"
-    MODELNAME="$(echo $DATA | jq -r --arg modelID "$MODELID" '.modelList[] | select(.modelID == $modelID) | .name')"
-    BAYTYPE="$(echo $DATA | jq -r --arg modelID "$MODELID" '.modelList[] | select(.modelID == $modelID) | .type')"
-    MODELBAY="$(echo $DATA | jq -r --arg bayType "$BAYTYPE" '.bayTypeList[] | select(.bayType == $bayType) | .hdd_count')"
+    MODELNAME="$(echo "${DATA}" | jq -r --arg modelID "${MODELID}" '.modelList[] | select(.modelID == $modelID) | .name')"
+    BAYTYPE="$(echo "${DATA}" | jq -r --arg modelID "${MODELID}" '.modelList[] | select(.modelID == $modelID) | .type')"
+    MODELBAY="$(echo "${DATA}" | jq -r --arg bayType "${BAYTYPE}" '.bayTypeList[] | select(.bayType == $bayType) | .hdd_count')"
     writeConfigKey "modelID" "${MODELID}" "${USER_CONFIG_FILE}"
     writeConfigKey "modelName" "${MODELNAME}" "${USER_CONFIG_FILE}"
     writeConfigKey "modelBay" "${MODELBAY}" "${USER_CONFIG_FILE}"
@@ -159,7 +159,7 @@ function _getKernelVer() {
     KVER="$(file "${MOD_ZIMAGE_FILE}" 2>/dev/null | sed "s/.*version \(.*\)-qnap.*/\1/")"
     echo "${KVER}"
   else
-    local VER="$(echo $VERSION | cut -d'.' -f1 | sed 's/^h//')"
+    local VER="$(echo "${VERSION}" | cut -d'.' -f1 | sed 's/^h//')"
     if [ ${VER:-5} -gt "4" ]; then
       echo "5.10.60"
     elif [ ${VER:-5} -gt "3" ]; then
@@ -184,7 +184,7 @@ function versionMenu() {
       --msgbox "${MSG}" 0 0
     return 1
   fi
-  echo $DATA | jq '.downloads.firmware[] | select(.category == "QTS" and (.name == "QTS" or .name == "QuTS hero")) | .version' >"${TMP_PATH}/menu"
+  echo "${DATA}" | jq '.downloads.firmware[] | select(.category == "QTS" and (.name == "QTS" or .name == "QuTS hero")) | .version' >"${TMP_PATH}/menu"
   if [ ! -s "${TMP_PATH}/menu" ]; then
     MSG="$(TEXT "No available versions to choose, please rechoose another model.")"
     DIALOG --title "$(TEXT "Version")" \
@@ -209,8 +209,8 @@ function versionMenu() {
   fi
 
   VERSION="${resp}"
-  IMGURL="https:$(echo $DATA | jq -r --arg version "$VERSION" '.downloads.firmware[] | select(.version == $version) | .links.global')"
-  IMGSUM="$(echo $DATA | jq -r --arg version "$VERSION" '.downloads.firmware[] | select(.version == $version) | .md5')"
+  IMGURL="https:$(echo "${DATA}" | jq -r --arg version "${VERSION}" '.downloads.firmware[] | select(.version == $version) | .links.global')"
+  IMGSUM="$(echo "${DATA}" | jq -r --arg version "${VERSION}" '.downloads.firmware[] | select(.version == $version) | .md5')"
 
   writeConfigKey "version" "${VERSION}" "${USER_CONFIG_FILE}"
   writeConfigKey "imgurl" "${IMGURL}" "${USER_CONFIG_FILE}"
@@ -601,6 +601,8 @@ function cmdlineMenu() {
         0) # ok-button
           NAME="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
           VALUE="$(cat "${TMP_PATH}/resp" | sed -n '2p')"
+          [[ "${NAME}" = *= ]] && NAME="${NAME%?}"
+          [[ "${VALUE}" = =* ]] && VALUE="${VALUE#*=}"
           if [ -z "${NAME//\"/}" ]; then
             DIALOG --title "$(TEXT "Cmdline")" \
               --yesno "$(TEXT "Invalid parameter name, retry?")" 0 0
@@ -656,7 +658,7 @@ function cmdlineMenu() {
         RET=$?
         case ${RET} in
         0) # ok-button
-          sn="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
+          sn="$(cat "${TMP_PATH}/resp" | sed -n '1p' | sed 's/.*/\U&/')"
           if [ -z "${sn}" ]; then
             DIALOG --title "$(TEXT "Cmdline")" \
               --yesno "$(TEXT "Invalid SN, retry?")" 0 0
@@ -913,46 +915,54 @@ function editGrubCfg() {
 ###############################################################################
 # Set static IP
 function setStaticIP() {
-  MSG="$(TEXT "Temporary IP: (UI will not refresh)")"
-  ITEMS=""
-  IDX=0
   ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo)
   for ETH in ${ETHX}; do
-    [ ${IDX} -gt 7 ] && break # Currently, only up to 8 are supported.  (<==> boot.sh L96, <==> lkm: MAX_NET_IFACES)
-    IDX=$((${IDX} + 1))
     MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
     IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-    ITEMS+="${ETH}(${MACR}) ${IDX} 1 ${IPR:-\"\"} ${IDX} 22 36 16 "
-  done
-  echo ${ITEMS} >"${TMP_PATH}/opts"
-  DIALOG --title "$(TEXT "Advanced")" \
-    --form "${MSG}" 10 60 ${IDX} --file "${TMP_PATH}/opts" \
-    2>"${TMP_PATH}/resp"
-  [ $? -ne 0 ] && return
-  (
-    IDX=1
-    for ETH in ${ETHX}; do
-      MACR="$(cat /sys/class/net/${ETH}/address 2>/dev/null | sed 's/://g')"
-      IPR="$(readConfigKey "network.${MACR}" "${USER_CONFIG_FILE}")"
-      IPC="$(cat "${TMP_PATH}/resp" | sed -n "${IDX}p")"
-      if [ -n "${IPC}" -a "${IPR}" != "${IPC}" ]; then
-        if ! echo "${IPC}" | grep -q "/"; then
-          IPC="${IPC}/24"
+    IFS='/' read -r -a IPRA <<<"${IPR}"
+
+    MSG="$(printf "$(TEXT "Set to %s: (Delete if empty)")" "${ETH}(${MACR})")"
+    while true; do
+      DIALOG --title "$(TEXT "Advanced")" \
+        --form "${MSG}" 10 60 4 "address" 1 1 "${IPRA[0]}" 1 9 36 16 "netmask" 2 1 "${IPRA[1]}" 2 9 36 16 "gateway" 3 1 "${IPRA[2]}" 3 9 36 16 "dns" 4 1 "${IPRA[3]}" 4 9 36 16 \
+        2>"${TMP_PATH}/resp"
+      RET=$?
+      case ${RET} in
+      0) # ok-button
+        DIALOG --title "$(TEXT "Advanced")" \
+          --infobox "$(TEXT "Setting IP ...")" 0 0
+        address="$(cat "${TMP_PATH}/resp" | sed -n '1p')"
+        netmask="$(cat "${TMP_PATH}/resp" | sed -n '2p')"
+        gateway="$(cat "${TMP_PATH}/resp" | sed -n '3p')"
+        dnsname="$(cat "${TMP_PATH}/resp" | sed -n '4p')"
+        if [ -z "${address}" ]; then
+          deleteConfigKey "network.${MACR}" "${USER_CONFIG_FILE}"
+        else
+          ip addr flush dev ${ETH}
+          ip addr add ${address}/${netmask:-"255.255.255.0"} dev ${ETH}
+          if [ -n "${gateway}" ]; then
+            ip route add default via ${gateway} dev ${ETH}
+          fi
+          if [ -n "${dnsname:-${gateway}}" ]; then
+            sed -i "/nameserver ${dnsname:-${gateway}}/d" /etc/resolv.conf
+            echo "nameserver ${dnsname:-${gateway}}" >>/etc/resolv.conf
+          fi
+          writeConfigKey "network.${MACR}" "${address}/${netmask}/${gateway}/${dnsname}" "${USER_CONFIG_FILE}"
+          IP="$(getIP)"
+          sleep 1
         fi
-        ip addr add ${IPC} dev ${ETH}
-        writeConfigKey "network.${MACR}" "${IPC}" "${USER_CONFIG_FILE}"
-        sleep 1
-      elif [ -z "${IPC}" ]; then
-        deleteConfigKey "network.${MACR}" "${USER_CONFIG_FILE}"
-      fi
-      IDX=$((${IDX} + 1))
+        touch ${PART1_PATH}/.build
+        break
+        ;;
+      1) # cancel-button
+        break
+        ;;
+      255) # ESC
+        break 2
+        ;;
+      esac
     done
-    sleep 1
-    IP="$(getIP)"
-    [[ "${IP}" =~ ^169\.254\..* ]] && IP=""
-  ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
-    --progressbox "$(TEXT "Setting IP ...")" 20 100
-  return
+  done
 }
 
 ###############################################################################
@@ -1021,7 +1031,7 @@ function setWirelessAccount() {
 function showDisksInfo() {
   MSG=""
   NUMPORTS=0
-  [ $(lspci -d ::106 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nATA:\n"
+  [ $(lspci -d ::106 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nSATA:\n"
   for PCI in $(lspci -d ::106 2>/dev/null | awk '{print $1}'); do
     NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
     MSG+="\Zb${NAME}\Zn\nPorts: "
@@ -1065,6 +1075,14 @@ function showDisksInfo() {
     MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
     NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
   done
+  [ $(lspci -d ::101 2>/dev/null | wc -l) -gt 0 ] && MSG+="\nIDE:\n"
+  for PCI in $(lspci -d ::101 2>/dev/null | awk '{print $1}'); do
+    NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
+    PORTNUM=$(ls -l /sys/block/* 2>/dev/null | grep "${PCI}" | wc -l)
+    [ ${PORTNUM} -eq 0 ] && continue
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  done
   [ $(ls -l /sys/class/scsi_host 2>/dev/null | grep usb | wc -l) -gt 0 ] && MSG+="\nUSB:\n"
   for PCI in $(lspci -d ::c03 2>/dev/null | awk '{print $1}'); do
     NAME=$(lspci -s "${PCI}" 2>/dev/null | sed "s/\ .*://")
@@ -1090,6 +1108,13 @@ function showDisksInfo() {
     MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
     NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
   done
+  if [ $(lsblk -dpno KNAME,SUBSYSTEMS 2>/dev/null | grep 'vmbus:acpi' | wc -l) -gt 0 ]; then
+    MSG+="\nVMBUS:\n"
+    NAME="vmbus:acpi"
+    PORTNUM=$(lsblk -dpno KNAME,SUBSYSTEMS 2>/dev/null | grep 'vmbus:acpi' | wc -l)
+    MSG+="\Zb${NAME}\Zn\nNumber: ${PORTNUM}\n"
+    NUMPORTS=$((${NUMPORTS} + ${PORTNUM}))
+  fi
   MSG+="\n"
   MSG+="$(printf "$(TEXT "\nTotal of ports: %s\n")" "${NUMPORTS}")"
   MSG+="$(TEXT "\nPorts with color \Z1red\Zn as DUMMY, color \Z2\Zbgreen\Zn has drive connected.")"
@@ -1104,12 +1129,11 @@ function showDisksInfo() {
 function formatDisks() {
   rm -f "${TMP_PATH}/opts"
   while read KNAME ID SIZE TYPE PKNAME; do
-    [ -z "${KNAME}" ] && continue
+    [ "${KNAME}" = "N/A" ] && continue
     [[ "${KNAME}" = /dev/md* ]] && continue
     [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
-    [ -z "${ID}" ] && ID="Unknown"
     printf "\"%s\" \"%-6s %-4s %s\" \"off\"\n" "${KNAME}" "${SIZE}" "${TYPE}" "${ID}" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -pno KNAME,ID,SIZE,TYPE,PKNAME)
+  done <<<$(lsblk -Jpno KNAME,ID,SIZE,TYPE,PKNAME 2>/dev/null | sed 's|null|"N/A"|g' | jq -r '.blockdevices[] | "\(.kname) \(.id) \(.size) \(.type) \(.pkname)"' 2>/dev/null)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1158,10 +1182,10 @@ function tryRecoveryQNAP() {
 function cloneBootloaderDisk() {
   rm -f "${TMP_PATH}/opts"
   while read KNAME ID SIZE PKNAME; do
-    [ -z "${KNAME}" -o -z "${ID}" ] && continue
+    [ "${KNAME}" = "N/A" ] && continue
     [ "${KNAME}" = "${LOADER_DISK}" -o "${PKNAME}" = "${LOADER_DISK}" ] && continue
     printf "\"%s\" \"%-6s %s\" \"off\"\n" "${KNAME}" "${SIZE}" "${ID}" >>"${TMP_PATH}/opts"
-  done <<<$(lsblk -dpno KNAME,ID,SIZE,PKNAME)
+  done <<<$(lsblk -Jpno KNAME,ID,SIZE,PKNAME 2>/dev/null | sed 's|null|"N/A"|g' | jq -r '.blockdevices[] | "\(.kname) \(.id) \(.size) \(.pkname)"' 2>/dev/null)
   if [ ! -f "${TMP_PATH}/opts" ]; then
     DIALOG --title "$(TEXT "Advanced")" \
       --msgbox "$(TEXT "No disk found!")" 0 0
@@ -1310,6 +1334,7 @@ function cloneBootloaderDisk() {
 }
 
 function reportBugs() {
+  rm -rf "${TMP_PATH}/logs" "${TMP_PATH}/logs.tar.gz"
   MSG=""
   SYSLOG=0
   DSMROOTS="$(findDSMRoot)"
@@ -1333,10 +1358,10 @@ function reportBugs() {
   fi
 
   PSTORE=0
-  if [ -n "$(ls /sys/fs/pstore)" ]; then
+  if [ -n "$(ls /sys/fs/pstore 2>/dev/null)" ]; then
     mkdir -p "${TMP_PATH}/logs/pstore"
     cp -rf /sys/fs/pstore/* "${TMP_PATH}/logs/pstore"
-    zlib-flate -uncompress </sys/fs/pstore/*.z >"${TMP_PATH}/logs/pstore/ps.log" 2>/dev/null
+    [ -n "$(ls /sys/fs/pstore/*.z 2>/dev/null)" ] && zlib-flate -uncompress </sys/fs/pstore/*.z >"${TMP_PATH}/logs/pstore/ps.log" 2>/dev/null
     PSTORE=1
   fi
   if [ ${PSTORE} -eq 1 ]; then
@@ -1358,19 +1383,19 @@ function reportBugs() {
     MSG+="$(TEXT "Please do as follows:\n")"
     MSG+="$(TEXT " 1. Add dbgutils in addons and rebuild.\n")"
     MSG+="$(TEXT " 2. Wait 10 minutes after booting.\n")"
-    MSG+="$(TEXT " 3. Reboot into RR and go to this option.\n")"
+    MSG+="$(TEXT " 3. Reboot into QR and go to this option.\n")"
   fi
 
-  rm -f "${TMP_PATH}/logs.tar.gz"
-  tar -czf "${TMP_PATH}/logs.tar.gz" -C "${TMP_PATH}" logs
-
-  if [ -z "${SSH_TTY}" ]; then # web
-    mv -f "${TMP_PATH}/logs.tar.gz" "/var/www/data/logs.tar.gz"
-    URL="http://$(getIP)/logs.tar.gz"
-    MSG+="$(printf "$(TEXT "Please via %s to download the logs,\nAnd go to github to create an issue and upload the logs.")" "${URL}")"
-  else
-    sz -be -B 536870912 "${TMP_PATH}/logs.tar.gz"
-    MSG+="$(TEXT "Please go to github to create an issue and upload the logs.")"
+  if [ -n "$(ls -A ${TMP_PATH}/logs 2>/dev/null)" ]; then
+    tar -czf "${TMP_PATH}/logs.tar.gz" -C "${TMP_PATH}" logs
+    if [ -z "${SSH_TTY}" ]; then # web
+      mv -f "${TMP_PATH}/logs.tar.gz" "/var/www/data/logs.tar.gz"
+      URL="http://$(getIP)/logs.tar.gz"
+      MSG+="$(printf "$(TEXT "Please via %s to download the logs,\nAnd go to github to create an issue and upload the logs.")" "${URL}")"
+    else
+      sz -be -B 536870912 "${TMP_PATH}/logs.tar.gz"
+      MSG+="$(TEXT "Please go to github to create an issue and upload the logs.")"
+    fi
   fi
   DIALOG --title "$(TEXT "Advanced")" \
     --msgbox "${MSG}" 0 0
@@ -1425,7 +1450,6 @@ function advancedMenu() {
   NEXT="q"
   while true; do
     rm -f "${TMP_PATH}/menu"
-    echo "q \"$(TEXT "Switch direct boot:") \Z4${DIRECTBOOT}\Zn\"" >>"${TMP_PATH}/menu"
     if [ "${DIRECTBOOT}" = "false" ]; then
       echo "i \"$(TEXT "Timeout of get ip in boot:") \Z4${BOOTIPWAIT}\Zn\"" >>"${TMP_PATH}/menu"
       echo "w \"$(TEXT "Timeout of boot wait:") \Z4${BOOTWAIT}\Zn\"" >>"${TMP_PATH}/menu"
@@ -1457,11 +1481,6 @@ function advancedMenu() {
       2>${TMP_PATH}/resp
     [ $? -ne 0 ] && break
     case $(cat "${TMP_PATH}/resp") in
-    q)
-      [ "${DIRECTBOOT}" = "false" ] && DIRECTBOOT='true' || DIRECTBOOT='false'
-      writeConfigKey "directboot" "${DIRECTBOOT}" "${USER_CONFIG_FILE}"
-      NEXT="q"
-      ;;
     i)
       ITEMS="$(echo -e "1 \n5 \n10 \n30 \n60 \n")"
       DIALOG --title "$(TEXT "Advanced")" \
@@ -1596,7 +1615,8 @@ function advancedMenu() {
       cp -Rf "$(dirname ${WORK_PATH})" "${RDXZ_PATH}/"
       (
         cd "${RDXZ_PATH}"
-        find . 2>/dev/null | cpio -o -H newc -R root:root | pv -n -s $(du -sb ${RDXZ_PATH} | awk '{print $1}') | xz -9 --check=crc32 >"${QR_RAMDISK_FILE}"
+        RDSIZE=$(du -sb ${RDXZ_PATH} 2>/dev/null | awk '{print $1}')
+        find . 2>/dev/null | cpio -o -H newc -R root:root | pv -n -s ${RDSIZE:-1} | xz -9 --check=crc32 >"${QR_RAMDISK_FILE}"
       ) 2>&1 | DIALOG --title "$(TEXT "Advanced")" \
         --gauge "$(TEXT "Saving ...\n(It usually takes 5-10 minutes, please be patient and wait.)")" 8 100
       rm -rf "${RDXZ_PATH}"
@@ -1659,6 +1679,20 @@ function languageMenu() {
   LANGUAGE=${resp}
   echo "${LANGUAGE}.UTF-8" >${PART1_PATH}/.locale
   export LC_ALL="${LANGUAGE}.UTF-8"
+}
+
+# Shows language to user choose one
+function timezoneMenu() {
+  OPTIONS="$(find /usr/share/zoneinfo/right -type f | cut -d '/' -f 6- | sort | uniq | xargs)"
+  DIALOG \
+    --default-item "${LAYOUT}" --no-items --menu "$(TEXT "Choose a timezone")" 0 0 0 ${OPTIONS} \
+    2>${TMP_PATH}/resp
+  [ $? -ne 0 ] && return
+  resp=$(cat ${TMP_PATH}/resp 2>/dev/null)
+  [ -z "${resp}" ] && return
+  TIMEZONE=${resp}
+  echo "${TIMEZONE}" >${PART1_PATH}/.timezone
+  ln -sf "/usr/share/zoneinfo/right/${TIMEZONE}" /etc/localtime
 }
 
 ###############################################################################
@@ -2089,14 +2123,14 @@ function updateMenu() {
     fi
     case "$(cat ${TMP_PATH}/resp)" in
     a)
-      F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
+      F="$(ls ${PART3_PATH}/updateall*.zip ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "All")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "updateall" "${SILENT}"
       F="$(ls ${TMP_PATH}/updateall*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && updateQR "${F}" "${SILENT}" && rm -f ${TMP_PATH}/updateall*.zip
       ;;
     r)
-      F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
+      F="$(ls ${PART3_PATH}/update*.zip ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "QR")" "${CUR_QR_VER:-None}" "https://github.com/RROrg/qr" "update" "${SILENT}"
       F="$(ls ${TMP_PATH}/update*.zip 2>/dev/null | sort -V | tail -n 1)"
@@ -2108,7 +2142,7 @@ function updateMenu() {
           --msgbox "$(printf "$(TEXT "No longer supports update %s separately. Please choose to update All/QR")" "$(TEXT "Addons")")" 0 0
         continue
       fi
-      F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
+      F="$(ls ${PART3_PATH}/addons*.zip ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "Addons")" "${CUR_ADDONS_VER:-None}" "https://github.com/RROrg/qr-addons" "addons" "${SILENT}"
       F="$(ls ${TMP_PATH}/addons*.zip 2>/dev/null | sort -V | tail -n 1)"
@@ -2120,7 +2154,7 @@ function updateMenu() {
           --msgbox "$(printf "$(TEXT "No longer supports update %s separately. Please choose to update All/QR")" "$(TEXT "Modules")")" 0 0
         continue
       fi
-      F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
+      F="$(ls ${PART3_PATH}/modules*.zip ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
       [ -n "${F}" ] && [ -f "${F}.downloading" ] && rm -f "${F}" && rm -f "${F}.downloading" && F=""
       [ -z "${F}" ] && downloadExts "$(TEXT "Modules")" "${CUR_MODULES_VER:-None}" "https://github.com/RROrg/qr-modules" "modules" "${SILENT}"
       F="$(ls ${TMP_PATH}/modules*.zip 2>/dev/null | sort -V | tail -n 1)"
@@ -2243,9 +2277,11 @@ else
     fi
     if loaderIsConfigured; then
       echo "h \"$(TEXT "Edit model.conf")\"" >>"${TMP_PATH}/menu"
+      echo "q \"$(TEXT "Direct boot:") \Z4${DIRECTBOOT}\Zn\"" >>"${TMP_PATH}/menu"
       echo "b \"$(TEXT "Boot the loader")\"" >>"${TMP_PATH}/menu"
     fi
     echo "l \"$(TEXT "Choose a language")\"" >>"${TMP_PATH}/menu"
+    echo "z \"$(TEXT "Choose a timezone")\"" >>"${TMP_PATH}/menu"
     echo "k \"$(TEXT "Choose a keymap")\"" >>"${TMP_PATH}/menu"
     if [ 0$(du -m ${PART8_PATH}/dl 2>/dev/null | awk '{printf $1}') -gt 1 ]; then
       echo "c \"$(TEXT "Clean disk cache")\"" >>"${TMP_PATH}/menu"
@@ -2295,11 +2331,20 @@ else
       editModelConf
       NEXT="b"
       ;;
+    q)
+      [ "${DIRECTBOOT}" = "false" ] && DIRECTBOOT='true' || DIRECTBOOT='false'
+      writeConfigKey "directboot" "${DIRECTBOOT}" "${USER_CONFIG_FILE}"
+      NEXT="q"
+      ;;
     b)
       boot && exit 0 || sleep 5
       ;;
     l)
       languageMenu
+      NEXT="m"
+      ;;
+    z)
+      timezoneMenu
       NEXT="m"
       ;;
     k)
@@ -2326,9 +2371,9 @@ else
         echo "r \"$(TEXT "Reboot")\"" >>"${TMP_PATH}/menu"
         echo "x \"$(TEXT "Reboot to QR")\"" >>"${TMP_PATH}/menu"
         echo "y \"$(TEXT "Reboot to Recovery")\"" >>"${TMP_PATH}/menu"
-        if efibootmgr | grep -q "^Boot0000"; then
-          echo "b \"$(TEXT "Reboot to BIOS")\"" >>"${TMP_PATH}/menu"
-        fi
+        #if efibootmgr | grep -q "^Boot0000"; then
+        echo "b \"$(TEXT "Reboot to BIOS")\"" >>"${TMP_PATH}/menu"
+        #fi
         echo "s \"$(TEXT "Back to shell")\"" >>"${TMP_PATH}/menu"
         echo "e \"$(TEXT "Exit")\"" >>"${TMP_PATH}/menu"
 
@@ -2364,8 +2409,9 @@ else
         b)
           DIALOG --title "$(TEXT "Main menu")" \
             --infobox "$(TEXT "Reboot to BIOS")" 0 0
-          efibootmgr -n 0000 >/dev/null 2>&1
-          reboot
+          #efibootmgr -n 0000 >/dev/null 2>&1
+          #reboot
+          rebootTo bios
           exit 0
           ;;
         s)

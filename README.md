@@ -2,6 +2,7 @@
 
 This project is a system for qnap’s preinstallation and recovery environment.
 
+
 ### 1: Disclaimer
 
 * 硬盘有价，数据无价，任何对引导的修改都是有风险的，本人/组织不承担数据丢失的责任。本工具仅用作学习交流，严禁用于商业用途。
@@ -39,15 +40,17 @@ This project is a system for qnap’s preinstallation and recovery environment.
 
 
 ### 6: Acknowledgment & Credits
-- Arpl: @fbelavenuto
-  - https://github.com/fbelavenuto/arpl
+
+- [ARPL](https://github.com/fbelavenuto/arpl): `@fbelavenuto`
 - Framework:
-  - https://github.com/buildroot/buildroot
-  - https://github.com/eudev-project/eudev
+  - [Buildroot](https://github.com/buildroot/buildroot)
+  - [Eudev](https://github.com/eudev-project/eudev)
+  - [Grub](https://git.savannah.gnu.org/git/grub)
 
 ### 7: Links & Community
 
 #### 7.1: Group
+
 - `QQ群1: 130359406` [`点击加入QQ群`](https://qm.qq.com/q/nGPjjYHSL)
 - `QQ群2: 130359487` [`点击加入QQ群`](https://qm.qq.com/q/Js5Fvplxei)
 - `QQ Channel: RROrg` [`点击加入QQ频道`](https://pd.qq.com/s/aklqb0uij)

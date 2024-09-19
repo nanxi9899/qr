@@ -9,6 +9,10 @@ set -e
 # Sanity check
 loaderIsConfigured || die "$(TEXT "Loader is not configured!")"
 
+# Clear logs for dbgutils addons
+rm -rf "${PART1_PATH}/logs" >/dev/null 2>&1 || true
+rm -rf /sys/fs/pstore/* >/dev/null 2>&1 || true
+
 # Check if machine has EFI
 [ -d /sys/firmware/efi ] && EFI=1 || EFI=0
 
@@ -16,12 +20,16 @@ BUS=$(getBus "${LOADER_DISK}")
 
 # Print text centralized
 clear
-[ -z "${COLUMNS}" ] && COLUMNS=50
+COLUMNS=$(ttysize 2>/dev/null | awk '{print $1}')
+[ -z "${COLUMNS}" ] && COLUMNS=80
 TITLE="$(printf "$(TEXT "Welcome to %s")" "$([ -z "${QR_RELEASE}" ] && echo "${QR_TITLE}" || echo "${QR_TITLE}(${QR_RELEASE})")")"
+DATE="$(date)"
 printf "\033[1;44m%*s\n" ${COLUMNS} ""
 printf "\033[1;44m%*s\033[A\n" ${COLUMNS} ""
-printf "\033[1;32m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
-printf "\033[1;44m%*s\033[0m\n" ${COLUMNS} ""
+printf "\033[1;31m%*s\033[0m\n" $(((${#TITLE} + ${COLUMNS}) / 2)) "${TITLE}"
+printf "\033[1;44m%*s\033[A\n" ${COLUMNS} ""
+printf "\033[1;32m%*s\033[0m\n" ${COLUMNS} "${DATE}"
+
 TITLE="BOOTING:"
 [ ${EFI} -eq 1 ] && TITLE+=" [UEFI]" || TITLE+=" [BIOS]"
 [ "${BUS}" = "usb" ] && TITLE+=" [${BUS^^} flashdisk]" || TITLE+=" [${BUS^^} DoM]"
@@ -56,7 +64,7 @@ echo -e "$(TEXT "MEM:  ") \033[1;36m${MEM}\033[0m"
 HASATA=0
 for D in $(lsblk -dpno NAME); do
   [ "${D}" = "${LOADER_DISK}" ] && continue
-  if [ "$(getBus "${D}")" = "sata" -o "$(getBus "${D}")" = "scsi" ]; then
+  if echo "sata sas scsi" | grep -qw "$(getBus "${D}")"; then
     HASATA=1
     break
   fi
@@ -86,6 +94,7 @@ CMDLINE['console']="tty0"
 CMDLINE['consoleblank']="0"
 CMDLINE['no_console_suspend']="1"
 CMDLINE['root']="/dev/ram0 rw"
+CMDLINE['rootwait']=""
 CMDLINE['loglevel']="15"
 CMDLINE['log_buf_len']="32M"
 CMDLINE['panic']="${KERNELPANIC:-0}"
@@ -108,14 +117,28 @@ echo -e "$(TEXT "Cmdline:\n")\033[1;36m${CMDLINE_LINE}\033[0m"
 
 DIRECT="$(readConfigKey "directboot" "${USER_CONFIG_FILE}")"
 if [ "${DIRECT}" = "true" ]; then
+  grub-editenv ${USER_GRUBENVFILE} set qr_version="$([ -z "${QR_RELEASE}" ] && echo "${QR_TITLE}" || echo "${QR_TITLE}(${QR_RELEASE})")"
+  grub-editenv ${USER_GRUBENVFILE} set qnap_model="${MODELNAME}"
+  grub-editenv ${USER_GRUBENVFILE} set qnap_version="${VERSION}"
+  grub-editenv ${USER_GRUBENVFILE} set sys_dmi="${DMI}"
+  grub-editenv ${USER_GRUBENVFILE} set sys_cpu="${CPU}"
+  grub-editenv ${USER_GRUBENVFILE} set sys_mem="${MEM}"
+
   CMDLINE_DIRECT=$(echo ${CMDLINE_LINE} | sed 's/>/\\\\>/g') # Escape special chars
   grub-editenv ${USER_GRUBENVFILE} set qnap_cmdline="${CMDLINE_DIRECT}"
   grub-editenv ${USER_GRUBENVFILE} set next_entry="direct"
+
   echo -e "\033[1;33m$(TEXT "Reboot to boot directly in QNAP")\033[0m"
   reboot
   exit 0
 else
-  grub-editenv ${USER_GRUBENVFILE} unset dsm_cmdline
+  grub-editenv ${USER_GRUBENVFILE} unset qr_version
+  grub-editenv ${USER_GRUBENVFILE} unset qnap_model
+  grub-editenv ${USER_GRUBENVFILE} unset qnap_version
+  grub-editenv ${USER_GRUBENVFILE} unset sys_dmi
+  grub-editenv ${USER_GRUBENVFILE} unset sys_cpu
+  grub-editenv ${USER_GRUBENVFILE} unset sys_mem
+  grub-editenv ${USER_GRUBENVFILE} unset qnap_cmdline
   grub-editenv ${USER_GRUBENVFILE} unset next_entry
   ETHX=$(ls /sys/class/net/ 2>/dev/null | grep -v lo) || true
   echo "$(printf "$(TEXT "Detected %s network cards.")" "$(echo ${ETHX} | wc -w)")"
@@ -197,34 +220,27 @@ else
   QNAPLOGO="$(readConfigKey "qnaplogo" "${USER_CONFIG_FILE}")"
   if [ "${QNAPLOGO}" = "true" -a -c "/dev/fb0" ]; then
     IP="$(getIP)"
+    [[ "${IP}" =~ ^169\.254\..* ]] && IP=""
     [ -n "${IP}" ] && URL="http://${IP}/" || URL="https://www.qnap.com/zh-hk/software/qfinder-pro"
     python ${WORK_PATH}/include/functions.py makeqr -d "${URL}" -l "7" -o "${TMP_PATH}/qrcode_boot.png"
     [ -f "${TMP_PATH}/qrcode_boot.png" ] && echo | fbv -acufi "${TMP_PATH}/qrcode_boot.png" >/dev/null 2>/dev/null || true
   fi
 
   # Executes QNAP kernel via KEXEC
-  kexec -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
+  KEXECARGS="-a"
+  kexec ${KEXECARGS} -l "${MOD_ZIMAGE_FILE}" --initrd "${MOD_INITRD_FILE}" --command-line="${CMDLINE_LINE}" >"${LOG_FILE}" 2>&1 || dieLog
+
   echo -e "\033[1;37m$(TEXT "Booting ...")\033[0m"
   # show warning message
   for T in $(busybox w 2>/dev/null | grep -v 'TTY' | awk '{print $2}'); do
     [ -w "/dev/${T}" ] && echo -e "\n\033[1;43m$(TEXT "[This interface will not be operational. Please wait a few minutes.\nFind QNAP via Qfinder Pro and connect.]")\033[0m\n" >"/dev/${T}" 2>/dev/null || true
   done
 
-  # Clear logs for dbgutils addons
-  # rm -rf "${PART1_PATH}/logs" >/dev/null 2>&1 || true
-
-  # Unload all network interfaces
-  for D in $(readlink /sys/class/net/*/device/driver); do rmmod -f "$(basename ${D})" 2>/dev/null || true; done
-
-  # Unload all graphics drivers
-  # for D in $(readlink /sys/class/drm/*/device/driver); do rmmod -f "$(basename ${D})" 2>/dev/null || true; done
-  for D in $(lsmod | grep -E '^(nouveau|amdgpu|radeon|i915)' | awk '{print $1}'); do rmmod -f "${D}" 2>/dev/null || true; done
-  for I in $(find /sys/devices -name uevent -exec bash -c 'cat {} 2>/dev/null | grep -Eq "PCI_CLASS=0?30[0|1|2]00" && dirname {}' \;); do
-    [ -e ${I}/reset ] && cat ${I}/vendor >/dev/null | grep -iq 0x10de && echo 1 >${I}/reset || true # Proc open nvidia driver when booting
-  done
+  # # Unload all network interfaces
+  # for D in $(readlink /sys/class/net/*/device/driver); do rmmod -f "$(basename ${D})" 2>/dev/null || true; done
 
   # Reboot
   KERNELWAY="$(readConfigKey "kernelway" "${USER_CONFIG_FILE}")"
-  [ "${KERNELWAY}" = "kexec" ] && kexec -a -e || poweroff
+  [ "${KERNELWAY}" = "kexec" ] && kexec -e || poweroff
   exit 0
 fi

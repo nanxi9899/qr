@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-[ -z "${WORK_PATH}" -o ! -d "${WORK_PATH}/include" ] && WORK_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+[ -z "${WORK_PATH}" ] || [ ! -d "${WORK_PATH}/include" ] && WORK_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 . ${WORK_PATH}/include/functions.sh
 . ${WORK_PATH}/include/addons.sh
@@ -39,12 +39,13 @@ MODEL_CONF="${INITRD_PATH}/etc/model.conf"
 DEVPATH2FULLPATH() {
   FULLPATH=""
   for P in ${1//// }; do
-    if $(lspci -s "${P}" >/dev/null 2>&1); then
-      [ "${FULLPATH}" = "" ] && FULLPATH=${P/0000:/} || FULLPATH=${FULLPATH}/${P/0000:/}
+    if lspci -s "${P}" >/dev/null 2>&1; then
+      [ -z "${FULLPATH}" ] && FULLPATH=${P/0000:/} || FULLPATH=${FULLPATH}/${P/0000:/}
     fi
   done
   echo ${FULLPATH}
 }
+
 PCIPATH2QNAPPATH() {
   PCI_PATH=${1/0000:/}
   printf "B%02d:D%02d:F%X" "0x${PCI_PATH:0:2}" "0x${PCI_PATH:3:2}" "0x${PCI_PATH:6:1}"
@@ -53,31 +54,16 @@ PCIPATH2QNAPPATH() {
 # model.conf
 echo -n "" >"${MODEL_CONF}"
 # [System Enclosure]
-for F in $(ls ${INITRD_PATH}/etc/model_*.conf 2>/dev/null); do
+for F in ${INITRD_PATH}/etc/model_*.conf; do
   MODELTMP="$(${GETCFG} "System Enclosure" "MODEL" -f "${F}" || true)"
   [ "${MODEL_NAME}" = "${MODELTMP}" ] || continue
 
   SE=(
-    VENDOR
-    MODEL
-    CAP
-    MAX_DISK_NUM
-    MAX_FAN_NUM
-    MAX_TEMP_NUM
-    MAX_NET_PORT_NUM
-    INTERNAL_NET_PORT_NUM
-    CPU_TEMP_UNIT
-    SYSTEM_TEMP_UNIT
-    SIO_DEVICE
-    PWR_RECOVERY_UNIT
-    PWR_RECOVERY_CMOS_STORE
-    BOARD_SN_DEVICE
-    ETH_MAC_DEVICE
-    DISK_DRV_TYPE
-    DISK_DEFAULT_MAX_LINK_SPEED
-    SYSTEM_DISK_CACHEABLE_BITMAP
-    SS_MAX_CHANNELS
-    SS_FREE_CHANNELS
+    VENDOR MODEL CAP MAX_DISK_NUM MAX_FAN_NUM MAX_TEMP_NUM MAX_NET_PORT_NUM
+    INTERNAL_NET_PORT_NUM CPU_TEMP_UNIT SYSTEM_TEMP_UNIT SIO_DEVICE
+    PWR_RECOVERY_UNIT PWR_RECOVERY_CMOS_STORE BOARD_SN_DEVICE ETH_MAC_DEVICE
+    DISK_DRV_TYPE DISK_DEFAULT_MAX_LINK_SPEED SYSTEM_DISK_CACHEABLE_BITMAP
+    SS_MAX_CHANNELS SS_FREE_CHANNELS
   )
   for S in ${SE[@]}; do
     V=$(${GETCFG} "System Enclosure" "${S}" -f "${F}" || true)
@@ -101,11 +87,13 @@ elif [ "${LOADER_ID_BUS}" = "usb" ]; then
 else
   LOADER_DEV_PORT=""
 fi
+
 # [Boot Enclosure]
 ${SETCFG} "Boot Enclosure" "VENDOR" "QNAP" -f "${MODEL_CONF}"
 ${SETCFG} "Boot Enclosure" "MODEL" "BOOT" -f "${MODEL_CONF}"
 ${SETCFG} "Boot Enclosure" "MAX_DISK_NUM" 1 -f "${MODEL_CONF}"
 #${SETCFG} "Boot Enclosure" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
+
 # [Boot Disk 1]
 QLOADER_DEV_BUS="$(PCIPATH2QNAPPATH ${LOADER_DEV_BUS})"
 [ -n "${LOADER_SUB_BUS}" ] && QLOADER_DEV_BRIDGE_BUS="$(PCIPATH2QNAPPATH ${LOADER_SUB_BUS})"
@@ -119,9 +107,7 @@ ${SETCFG} "Boot Disk 1" "DISK_DRV_TYPE" "${LOADER_ID_BUS^^}" -f "${MODEL_CONF}"
 # [System Disk *]
 IDX=0
 HDDIDX=0
-for PCI in $( # ATA
-  lspci -d ::106 2>/dev/null | awk '{print $1}'
-); do
+for PCI in $(lspci -d ::106 2>/dev/null | awk '{print $1}'); do
   NUM=$(ls -l /sys/class/scsi_host 2>/dev/null | grep "${PCI}" | wc -l)
   FULLPATH="$(lspci -PP -s ${PCI} 2>/dev/null | awk -F' ' '{print $1}')"
   DEV_BUS="${FULLPATH%%/*}"
@@ -130,7 +116,7 @@ for PCI in $( # ATA
   QSD_DEV_BUS="$(PCIPATH2QNAPPATH ${DEV_BUS})"
   [ -n "${SUB_BUS}" ] && QSD_DEV_BRIDGE_BUS="$(PCIPATH2QNAPPATH ${SUB_BUS})"
   for N in $(seq 0 $((${NUM} - 1))); do
-    [ "${LOADER_DEVPATH}" = "${FULLPATH}" -a "${N}" = "${LOADER_DEV_PORT}" ] && continue
+    [ "${LOADER_DEVPATH}" = "${FULLPATH}" ] && [ "${N}" = "${LOADER_DEV_PORT}" ] && continue
     IDX=$((${IDX} + 1))
     HDDIDX=$((${HDDIDX} + 1))
     ${SETCFG} "System Disk ${IDX}" "DEV_BUS" "${QSD_DEV_BUS}" -f "${MODEL_CONF}"
@@ -140,10 +126,9 @@ for PCI in $( # ATA
     [ -n "${SUB_BUS}" ] && ${SETCFG} "System Disk ${IDX}" "DEV_BRIDGE_BUS" "${QSD_DEV_BRIDGE_BUS}" -f "${MODEL_CONF}"
   done
 done
+
 M2IDX=0
-for PCI in $( # NVME
-  lspci -d ::108 2>/dev/null | awk '{print $1}'
-); do
+for PCI in $(lspci -d ::108 2>/dev/null | awk '{print $1}'); do
   NUM=$(ls -l /sys/class/nvme 2>/dev/null | grep "${PCI}" | wc -l)
   FULLPATH="$(lspci -PP -s ${PCI} 2>/dev/null | awk -F' ' '{print $1}')"
   DEV_BUS="${FULLPATH%%/*}"
@@ -152,7 +137,7 @@ for PCI in $( # NVME
   QSD_DEV_BUS="$(PCIPATH2QNAPPATH ${DEV_BUS})"
   [ -n "${SUB_BUS}" ] && QSD_DEV_BRIDGE_BUS="$(PCIPATH2QNAPPATH ${SUB_BUS})"
   for N in $(seq 0 $((${NUM} - 1))); do
-    [ "${LOADER_DEVPATH}" = "${FULLPATH}" -a "${N}" = "${LOADER_DEV_PORT}" ] && continue
+    [ "${LOADER_DEVPATH}" = "${FULLPATH}" ] && [ "${N}" = "${LOADER_DEV_PORT}" ] && continue
     IDX=$((${IDX} + 1))
     M2IDX=$((${M2IDX} + 1))
     ${SETCFG} "System Disk ${IDX}" "DEV_BUS" "${QSD_DEV_BUS}" -f "${MODEL_CONF}"
@@ -165,6 +150,7 @@ for PCI in $( # NVME
     [ -n "${SUB_BUS}" ] && ${SETCFG} "System Disk ${IDX}" "DEV_BRIDGE_BUS" "${QSD_DEV_BRIDGE_BUS}" -f "${MODEL_CONF}"
   done
 done
+
 [ ${IDX} -gt 0 ] && ${SETCFG} "System Enclosure" "MAX_DISK_NUM" ${IDX} -f "${MODEL_CONF}"
 
 # [System Network *]
@@ -172,7 +158,7 @@ IDX=0
 ETH=$(cat /proc/net/dev 2>/dev/null | grep eth | awk -F':' '{print $1}')
 for I in ${ETH[@]}; do
   EP=$(ethtool -i ${I} 2>/dev/null | grep bus-info | awk -F': ' '{print $2}')
-  if ! $(lspci -s "${EP}" >/dev/null 2>&1); then continue; fi
+  lspci -s "${EP}" >/dev/null 2>&1 || continue
   FULLPATH=$(lspci -PP -s ${EP} 2>/dev/null | awk -F' ' '{print $1}')
   DEV_BUS=${FULLPATH%%/*}
   [ ${#FULLPATH} -gt 7 ] && SUB_BUS=${FULLPATH##*/} || SUB_BUS=""
@@ -183,6 +169,7 @@ for I in ${ETH[@]}; do
   ${SETCFG} "System Network ${IDX}" "DEV_PORT" "0" -f "${MODEL_CONF}"
   [ -n "${PHY_SLOT}" ] && ${SETCFG} "System Network ${IDX}" "PCI_SWITCH_PORT" "${PHY_SLOT}" -f "${MODEL_CONF}"
 done
+
 [ ${IDX} -gt 0 ] && ${SETCFG} "System Enclosure" "MAX_NET_PORT_NUM" ${IDX} -f "${MODEL_CONF}"
 [ ${IDX} -gt 0 ] && ${SETCFG} "System Enclosure" "INTERNAL_NET_PORT_NUM" ${IDX} -f "${MODEL_CONF}"
 
@@ -200,12 +187,13 @@ for PCI in $(lspci -d ::0c03 2>/dev/null | awk '{print $1}'); do
   DEV_BUS="${FULLPATH%%/*}"
   QUP_DEV_BUS="$(PCIPATH2QNAPPATH ${DEV_BUS})"
   for P in $(ls -l /sys/bus/usb/devices 2>/dev/null | grep ${PCI} | cut -d' ' -f9 | grep : | cut -d: -f1 | cut -d- -f2); do
-    [ "${LOADER_DEVPATH}" = "${FULLPATH}" -a "${P}" = "${LOADER_DEV_PORT}" ] && continue
+    [ "${LOADER_DEVPATH}" = "${FULLPATH}" ] && [ "${P}" = "${LOADER_DEV_PORT}" ] && continue
     IDX=$((${IDX} + 1))
     ${SETCFG} "Usb Port ${IDX}" "DEV_BUS" "${QUP_DEV_BUS}" -f "${MODEL_CONF}"
     ${SETCFG} "Usb Port ${IDX}" "DEV_PORT" "${P}" -f "${MODEL_CONF}"
   done
 done
+
 [ ${IDX} -gt 0 ] && ${SETCFG} "Usb Enclosure" "MAX_PORT_NUM" ${IDX} -f "${MODEL_CONF}"
 [ ${IDX} -gt 0 ] && ${SETCFG} "Usb Enclosure" "USB3_PORT_BITMAP" "$(printf "0x%X" "${IDX}")" -f "${MODEL_CONF}"
 
@@ -215,7 +203,6 @@ if [ ! -s "${MODEL_CONF}" ]; then
 fi
 
 echo -n "."
-
 # patch files
 sed -i 's/242304/242304 | 393216/g' "${INITRD_PATH}/sbin/hal_tool"
 mv -f "${INITRD_PATH}/sbin/hal_app" "${INITRD_PATH}/sbin/hal_app_bak"
@@ -238,6 +225,7 @@ mkdir -p "${INITRD_PATH}/addons"
 echo "#!/bin/sh" >"${INITRD_PATH}/addons/addons.sh"
 echo 'echo "addons.sh called with params ${@}"' >>"${INITRD_PATH}/addons/addons.sh"
 chmod +x "${INITRD_PATH}/addons/addons.sh"
+
 sed -i "\/sbin\/hal_app --boot/i    . \/addons\/addons.sh beforeboot 1>/dev/kmsg 2>&1 || true" ${INITRD_PATH}/etc/init.d/init_check.sh
 sed -i "\/sbin\/hal_app --boot/a    . \/addons\/addons.sh afterboot 1>/dev/kmsg 2>&1 || true" ${INITRD_PATH}/etc/init.d/init_check.sh
 sed -i "\/var\/\.boot_finished/i    . \/addons\/addons.sh beforefinish 1>/dev/kmsg 2>&1 || true" ${INITRD_PATH}/etc/init.d/init_check.sh
@@ -248,48 +236,50 @@ Model_Name=$(cat ${INITRD_PATH}/etc/default_config/Model_Name.conf 2>/dev/null)
 
 # User addons
 declare -A ADDONS
-while IFS=': ' read KEY VALUE; do
+while IFS=': ' read -r KEY VALUE; do
   [ -n "${KEY}" ] && ADDONS["${KEY}"]="${VALUE}"
 done <<<$(readConfigMap "addons" "${USER_CONFIG_FILE}")
 
 # installAddon eudev || exit 1
 # echo "/addons/eudev.sh \${1} " >>"${INITRD_PATH}/addons/addons.sh" 2>>"${LOG_FILE}" || exit 1
 
-for ADDON in ${!ADDONS[@]}; do
+for ADDON in "${!ADDONS[@]}"; do
   PARAMS=${ADDONS[${ADDON}]}
   installAddon ${ADDON} || exit 1
-  echo "/addons/${ADDON}.sh \${1} ${PARAMS}" >>"${INITRD_PATH}/addons/addons.sh" 2>>"${LOG_FILE}" || exit 1
+  echo "/addons/${ADDON}.sh \${1} ${PARAMS}" >> "${INITRD_PATH}/addons/addons.sh" 2>> "${LOG_FILE}" || exit 1
 done
 
 echo -n "."
 
 # User modules
 declare -A MODULES
-while IFS=': ' read KEY VALUE; do
+while IFS=': ' read -r KEY VALUE; do
   [ -n "${KEY}" ] && MODULES["${KEY}"]="${VALUE}"
 done <<<$(readConfigMap "modules" "${USER_CONFIG_FILE}")
 rm -rf "${TMP_PATH}/modules"
 mkdir -p "${TMP_PATH}/modules"
 ARCH="x86_64"
 KVER="$(file "${ORI_ZIMAGE_FILE}" 2>/dev/null | sed "s/.*version \(.*\)-qnap.*/\1/")"
-tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules" 2>"${LOG_FILE}" || exit 1
-for F in $(ls "${TMP_PATH}/modules/modules/${KVER}-qnap/"*.ko 2>/dev/null); do
-  M=$(basename ${F})
-  [ "${ODP}" = "true" -a -f "${INITRD_PATH}/lib/modules/${KVER}-qnap/${M}" ] && continue
+tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules" 2>> "${LOG_FILE}" || exit 1
+
+for F in "${TMP_PATH}/modules/modules/${KVER}-qnap/"*.ko; do
+  M=$(basename "${F}")
+  [ "${ODP}" = "true" ] && [ -f "${INITRD_PATH}/lib/modules/${KVER}-qnap/${M}" ] && continue
   if arrayExistItem "${M:0:-3}" "${!MODULES[@]}"; then
     cp -f "${F}" "${INITRD_PATH}/lib/modules/${KVER}-qnap/${M}"
   else
     rm -f "${INITRD_PATH}/lib/modules/${KVER}-qnap/${M}"
   fi
 done
+
 mkdir -p "${INITRD_PATH}/lib/firmware"
 cp -Rf "${TMP_PATH}/modules/firmware/"* "${INITRD_PATH}/lib/firmware/"
 rm -rf "${TMP_PATH}/modules"
 
 echo -n "."
 
-cp -f ${ORI_ZIMAGE_FILE} ${MOD_ZIMAGE_FILE} 2>"${LOG_FILE}" || exit 1
-(cd "${INITRD_PATH}" && find . 2>/dev/null | cpio -o -H newc >"${MOD_INITRD_FILE}") >"${LOG_FILE}" 2>&1 || exit 1
+cp -f "${ORI_ZIMAGE_FILE}" "${MOD_ZIMAGE_FILE}" 2>> "${LOG_FILE}" || exit 1
+(cd "${INITRD_PATH}" && find . 2>/dev/null | cpio -o -H newc > "${MOD_INITRD_FILE}") > "${LOG_FILE}" 2>&1 || exit 1
 
 # Clean
 #rm -rf "${INITRD_PATH}"

@@ -12,6 +12,7 @@ qr*.vmdk
 
 tests
 Changelog*
+sha256sum
 
 ovftool*
 OVA*

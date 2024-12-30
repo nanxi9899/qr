@@ -6,8 +6,7 @@ function getAllModules() {
   local ARCH=${1}
   local KVER=${2}
 
-  if [ -z "${ARCH}" -o -z "${KVER}" ]; then
-    echo ""
+  if [ -z "${ARCH}" ] || [ -z "${KVER}" ]; then
     return 1
   fi
   # Unzip modules for temporary folder
@@ -16,12 +15,13 @@ function getAllModules() {
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
   # Get list of all modules
   for F in $(ls ${TMP_PATH}/modules/modules/${KVER}-qnap/*.ko 2>/dev/null); do
-    local X=$(basename ${F})
+    local X=$(basename "${F}")
     local M=${X:0:-3}
-    local DESC=$(modinfo ${F} 2>/dev/null | awk -F':' '/description:/{ print $2}' | awk '{sub(/^[ ]+/,""); print}')
+    local DESC=$(modinfo "${F}" 2>/dev/null | awk -F':' '/description:/{ print $2}' | awk '{sub(/^[ ]+/,""); print}')
     [ -z "${DESC}" ] && DESC="${X}"
     echo "${M} \"${DESC}\""
   done
+
   rm -rf "${TMP_PATH}/modules"
 }
 
@@ -35,7 +35,7 @@ function addToModules() {
   local KVER=${2}
   local KOFILE=${3}
 
-  if [ -z "${ARCH}" -o -z "${KVER}" -o -z "${KOFILE}" ]; then
+  if [ -z "${ARCH}" ] || [ -z "${KVER}" ] || [ -z "${KOFILE}" ]; then
     echo ""
     return 1
   fi
@@ -43,7 +43,7 @@ function addToModules() {
   rm -rf "${TMP_PATH}/modules"
   mkdir -p "${TMP_PATH}/modules"
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
-  cp -f ${KOFILE} ${TMP_PATH}/modules/modules/${KVER}-qnap/
+  cp -f "${KOFILE}" "${TMP_PATH}/modules/modules/${KVER}-qnap/"
   tar -zcf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules" .
 }
 
@@ -57,7 +57,7 @@ function delToModules() {
   local KVER=${2}
   local KONAME=${3}
 
-  if [ -z "${PLATFORM}" -o -z "${KVER}" -o -z "${KONAME}" ]; then
+  if [ -z "${PLATFORM}" ] || [ -z "${KVER}" ] || [ -z "${KONAME}" ]; then
     echo ""
     return 1
   fi
@@ -65,7 +65,7 @@ function delToModules() {
   rm -rf "${TMP_PATH}/modules"
   mkdir -p "${TMP_PATH}/modules"
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
-  rm -f ${TMP_PATH}/modules/modules/${KVER}-qnap/${KONAME}
+  rm -f "${TMP_PATH}/modules/modules/${KVER}-qnap/${KONAME}"
   tar -zcf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules" .
 }
 
@@ -77,7 +77,7 @@ function delToModules() {
 function getdepends() {
   function _getdepends() {
     if [ -f "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" ]; then
-      depends=($(modinfo "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" 2>/dev/null | grep depends: | awk -F: '{print $2}' | awk '$1=$1' | sed 's/,/ /g'))
+      local depends=($(modinfo "${TMP_PATH}/modules/modules/${KVER}-qnap/${1}.ko" 2>/dev/null | grep depends: | awk -F: '{print $2}' | awk '$1=$1' | sed 's/,/ /g'))
       if [ ${#depends[@]} -gt 0 ]; then
         for k in ${depends[@]}; do
           echo "${k}"
@@ -86,11 +86,12 @@ function getdepends() {
       fi
     fi
   }
+
   local PLATFORM=${1}
   local KVER=${2}
   local KONAME=${3}
 
-  if [ -z "${PLATFORM}" -o -z "${KVER}" -o -z "${KONAME}" ]; then
+  if [ -z "${PLATFORM}" ] || [ -z "${KVER}" ] || [ -z "${KONAME}" ]; then
     echo ""
     return 1
   fi
@@ -98,7 +99,7 @@ function getdepends() {
   rm -rf "${TMP_PATH}/modules"
   mkdir -p "${TMP_PATH}/modules"
   tar -zxf "${MODULES_PATH}/${ARCH}-${KVER}.tgz" -C "${TMP_PATH}/modules"
-  local DPS=($(_getdepends ${KONAME} | tr ' ' '\n' | sort -u))
-  echo ${DPS[@]}
+  local DPS=($(_getdepends "${KONAME}" | tr ' ' '\n' | sort -u))
+  echo "${DPS[@]}"
   rm -rf "${TMP_PATH}/modules"
 }

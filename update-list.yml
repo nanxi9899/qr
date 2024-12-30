@@ -2,5 +2,7 @@ remove:
 replace:
   "files/mnt/p1/QR_VERSION" : "/mnt/p1/QR_VERSION"
   "files/mnt/p1/boot/grub/grub.cfg": "/mnt/p1/boot/grub/grub.cfg"
+  "files/mnt/p1/boot/grub/logo.png": "/mnt/p1/boot/grub/logo.png"
+  "files/mnt/p1/boot/grub/memtest": "/mnt/p1/boot/grub/memtest"
   "files/mnt/p8/bzImage-qr": "/mnt/p8/bzImage-qr"
   "files/mnt/p8/initrd-qr": "/mnt/p8/initrd-qr"

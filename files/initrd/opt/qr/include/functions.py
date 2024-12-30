@@ -5,6 +5,11 @@
 # This is free software, licensed under the MIT License.
 # See /LICENSE for more information.
 #
+# This script is a CLI to QR.
+#
+# # Backup the original python3 executable.
+# sudo mv -f "$(realpath $(which python3))/EXTERNALLY-MANAGED" "$(realpath $(which python3))/EXTERNALLY-MANAGED.bak" 2>/dev/null || true
+# sudo pip3 install -U click requests requests-toolbelt qrcode[pil] beautifulsoup4
 
 import os, click
 
@@ -51,24 +56,24 @@ def makeqr(data, file, location, output):
         FBIOPUT_VSCREENINFO = 0x4601
         FBIOGET_FSCREENINFO = 0x4602
         FBDEV = "/dev/fb0"
-        if data is not None:
-            qr = qrcode.QRCode(version=1, box_size=10, error_correction=qrcode.constants.ERROR_CORRECT_H, border=4,)
+
+        if data:
+            qr = qrcode.QRCode(version=1, box_size=10, error_correction=qrcode.constants.ERROR_CORRECT_H, border=4)
             qr.add_data(data)
             qr.make(fit=True)
-            img = qr.make_image(fill_color="purple", back_color="white")
-            img = img.convert("RGBA")
+            img = qr.make_image(fill_color="purple", back_color="white").convert("RGBA")
             pixels = img.load()
             for i in range(img.size[0]):
                 for j in range(img.size[1]):
                     if pixels[i, j] == (255, 255, 255, 255):
                         pixels[i, j] = (255, 255, 255, 0)
 
-            if os.path.exists(os.path.join(WORK_PATH, "logo.png")):
-                icon = Image.open(os.path.join(WORK_PATH, "logo.png"))
-                icon = icon.convert("RGBA")
-                img.paste(icon.resize((int(img.size[0] / 5), int(img.size[1] / 5))), (int((img.size[0] - int(img.size[0] / 5)) / 2), int((img.size[1] - int(img.size[1] / 5)) / 2),),)
+            logo_path = os.path.join(WORK_PATH, "logo.png")
+            if os.path.exists(logo_path):
+                icon = Image.open(logo_path).convert("RGBA")
+                img.paste(icon.resize((img.size[0] // 5, img.size[1] // 5)), ((img.size[0] - img.size[0] // 5) // 2, (img.size[1] - img.size[1] // 5) // 2))
 
-        if file is not None:
+        elif file:
             img = Image.open(file)
             # img = img.convert("RGBA")
             # pixels = img.load()
@@ -76,25 +81,23 @@ def makeqr(data, file, location, output):
             #     for j in range(img.size[1]):
             #         if pixels[i, j] == (255, 255, 255, 255):
             #             pixels[i, j] = (255, 255, 255, 0)
+        else:
+            raise click.UsageError("Either data or file must be provided.")
 
-        (xres, yres) = (1920, 1080)
         with open(FBDEV, "rb") as fb:
             vi = fcntl.ioctl(fb, FBIOGET_VSCREENINFO, bytes(160))
             res = struct.unpack("I" * 40, vi)
-            if res[0] != 0 and res[1] != 0:
-                (xres, yres) = (res[0], res[1])
-        xqr, yqr = (int(xres / 8), int(xres / 8))
-        img = img.resize((xqr, yqr))
+            xres, yres = res[0], res[1] if res[0] and res[1] else (1920, 1080)
 
+        img = img.resize((xres // 8, xres // 8))
         alpha = Image.new("RGBA", (xres, yres), (0, 0, 0, 0))
-        if int(location) not in range(0, 8):
-            location = 0
-        loc = (img.size[0] * int(location), alpha.size[1] - img.size[1])
+        loc = (img.size[0] * location, alpha.size[1] - img.size[1])
         alpha.paste(img, loc)
         alpha.save(output)
 
-    except:
-        pass
+    except Exception as e:
+        click.echo(f"Error: {e}")
+
 
 if __name__ == "__main__":
     cli()

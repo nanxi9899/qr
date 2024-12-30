@@ -25,6 +25,7 @@ ORI_INITRD_FILE="${PART2_PATH}/boot/initrd.boot"
 
 QR_BZIMAGE_FILE="${PART8_PATH}/bzImage-qr"
 QR_RAMDISK_FILE="${PART8_PATH}/initrd-qr"
+QR_RAMUSER_FILE="${PART8_PATH}/initrd-qru"
 MOD_ZIMAGE_FILE="${PART8_PATH}/bzImage-qnap"
 MOD_INITRD_FILE="${PART8_PATH}/initrd-qnap"
 

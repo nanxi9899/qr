@@ -5,7 +5,7 @@
 # See /LICENSE for more information.
 #
 
-name: Auto Comment
+name: Issues
 on:
   issues:
     types: [opened, reopened]
@@ -38,13 +38,13 @@ jobs:
           body: |
             <img src="https://user-images.githubusercontent.com/5615843/235939097-6798da58-24fd-44cc-9970-c8d2f9609704.jpg" width="400">
 
-            ����д������Ϣ.  
+            请填写以下信息.  
             Please fill in the following information.  
 
             Install ENV: (You can find it in the boot interface.)  
             * DMI:  
             * CPU:  
-            * NIC:  
+            * NIC:  (pid & vid)  
 
             QR version: (You can find it in the update menu.)  
             * QR:  
@@ -60,9 +60,12 @@ jobs:
 
             logs:  
 
+            (## 因为 log中存在 SN/MAC 等一些敏感信息, 当提供完整文件时请自行抹除他们, 当然你也可以发送到我的邮箱. ##)  
+            (## Because the log contains some sensitive information such as SN/MAC, please delete them when providing the complete file. Of course, you can also send it to my email. ##)    
             ...
 
-            ... ������ṩ������ϸ��Ϣ���Ǿ͵���Ե�˰�!
-            ... If you can't provide detailed information, then wait for someone who is destined! 
+            (如果你只是说 XXX 不能用, 什么详细信息也不提供, 我也只能说感谢你的反馈.)  
+            (If you just say XXX doesn't work without providing any details, I can only say thank you for your feedback.)  
+            ... 
 
           emoji: heart

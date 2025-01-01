@@ -58,7 +58,7 @@ fdisk -l "${IMAGE_FILE}"
 LOOPX=$(sudo losetup -f)
 sudo losetup -P "${LOOPX}" "${IMAGE_FILE}"
 
-for i in 1 2 8; do
+for i in 1 2 3 5 8; do
   [ ! -d "files/mnt/p${i}" ] && continue
   
   rm -rf "/tmp/mnt/p${i}"

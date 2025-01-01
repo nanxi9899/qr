@@ -53,7 +53,7 @@ function create() {
   sudo losetup -P "${LOOPX}" "${QRIMGPATH}"
 
   echo "Mounting image file"
-  for i in 1 2 3 5 6 7 8; do
+  for i in 1 2 3 5 8; do
     rm -rf "/tmp/mnt/p${i}"
     mkdir -p "/tmp/mnt/p${i}"
     sudo mount "${LOOPX}p${i}" "/tmp/mnt/p${i}" || {
@@ -82,7 +82,7 @@ function create() {
   esac
 
   sudo sync
-  for i in 1 2 3 5 6 7 8; do
+  for i in 1 2 3 5 8; do
     sudo umount "/tmp/mnt/p${i}"
     rm -rf "/tmp/mnt/p${i}"
   done
@@ -182,7 +182,7 @@ function pack() {
   sudo losetup -P "${LOOPX}" "${QRIMGPATH}"
 
   echo "Mounting image file"
-  for i in 1 2 3 5 6 7 8; do
+  for i in 1 2 3 5 8; do
     rm -rf "/tmp/mnt/p${i}"
     mkdir -p "/tmp/mnt/p${i}"
     sudo mount "${LOOPX}p${i}" "/tmp/mnt/p${i}" || {
@@ -192,7 +192,7 @@ function pack() {
   done
 
   echo "Pack image file"
-  for i in 1 2 3 5 6 7 8; do
+  for i in 1 2 3 5 8; do
     [ ${i} -eq 1 ] && sudo cp -af "${CHROOT_PATH}/mnt/p${i}/"{.locale,.timezone} "/tmp/mnt/p${i}/" 2>/dev/null
     sudo cp -rf "${CHROOT_PATH}/mnt/p${i}/"* "/tmp/mnt/p${i}" || {
       echo "Can't cp ${LOOPX}p${i}."
@@ -201,7 +201,7 @@ function pack() {
   done
 
   sudo sync
-  for i in 1 2 3 5 6 7 8; do
+  for i in 1 2 3 5 8; do
     sudo umount "/tmp/mnt/p${i}"
     rm -rf "/tmp/mnt/p${i}"
   done

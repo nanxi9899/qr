@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-12-29 16:48+0800\n"
+"POT-Creation-Date: 2025-01-01 20:16+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -83,76 +83,80 @@ msgid ""
 "encounter a boot failure."
 msgstr ""
 
-#: boot.sh:129 menu.sh:559 menu.sh:587 menu.sh:622 menu.sh:634 menu.sh:660
+#: boot.sh:131 menu.sh:559 menu.sh:587 menu.sh:622 menu.sh:634 menu.sh:660
 #: menu.sh:668 menu.sh:683 menu.sh:693
 msgid "Cmdline"
 msgstr ""
 
-#: boot.sh:138
+#: boot.sh:142
 msgid "%2ds (Changing access(ssh/web) status will interrupt boot)"
 msgstr ""
 
-#: boot.sh:142
-msgid "access(ssh/web) status has changed and booting is interrupted."
+#: boot.sh:147
+msgid "Access(ssh/web) status has changed and booting is interrupted."
 msgstr ""
 
-#: boot.sh:171
+#: boot.sh:153
+msgid "Menu opened and booting is interrupted."
+msgstr ""
+
+#: boot.sh:180
 msgid "Reboot to boot directly in QNAP"
 msgstr ""
 
-#: boot.sh:186 init.sh:142
+#: boot.sh:195 init.sh:142
 msgid "Detected %s network cards.\\n"
 msgstr ""
 
-#: boot.sh:187 init.sh:143
+#: boot.sh:196 init.sh:143
 msgid "Checking Connect."
 msgstr ""
 
-#: boot.sh:199 init.sh:153
+#: boot.sh:208 init.sh:153
 msgid "connected."
 msgstr ""
 
-#: boot.sh:209 init.sh:163
+#: boot.sh:218 init.sh:163
 msgid "Waiting IP.\\n"
 msgstr ""
 
-#: boot.sh:216
+#: boot.sh:225
 msgid "IGNORE (Does not support non-wired network card.)"
 msgstr ""
 
-#: boot.sh:220 init.sh:170
+#: boot.sh:229 init.sh:170
 msgid "DOWN"
 msgstr ""
 
-#: boot.sh:224 init.sh:174
+#: boot.sh:233 init.sh:174
 msgid "NOT CONNECTED"
 msgstr ""
 
-#: boot.sh:228 init.sh:178
+#: boot.sh:237 init.sh:178
 msgid "TIMEOUT (Please check the IP on the router.)"
 msgstr ""
 
-#: boot.sh:235 init.sh:185
+#: boot.sh:244 init.sh:185
 msgid "LINK LOCAL (No DHCP server detected.)"
 msgstr ""
 
-#: boot.sh:237
+#: boot.sh:246
 msgid "Access \\033[1;34mhttp://%s\\033[0m to connect the QNAP via web."
 msgstr ""
 
-#: boot.sh:248
+#: boot.sh:257
 msgid "Loading QNAP kernel ..."
 msgstr ""
 
-#: boot.sh:262
+#: boot.sh:271
 msgid "Warning, running kexec with --noefi param, strange things will happen!!"
 msgstr ""
 
-#: boot.sh:267
+#: boot.sh:276
 msgid "Booting ..."
 msgstr ""
 
-#: boot.sh:271
+#: boot.sh:280
 msgid ""
 "Interface not operational. Wait a few minutes.\\nFind QNAP via Qfinder Pro "
 "and connect."
